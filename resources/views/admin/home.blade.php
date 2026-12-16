@@ -6,6 +6,13 @@
 
             @auth('admin')
                 <p class="text-sm text-slate-500">{{ auth('admin')->user()->email }}</p>
+
+                <a
+                    href="{{ route('admin.raffles.index') }}"
+                    class="inline-flex items-center justify-center rounded-lg bg-slate-950 px-4 py-2 font-medium text-white transition hover:bg-slate-800"
+                >
+                    {{ __('home.admin.raffles_link') }}
+                </a>
             @endauth
         </div>
 

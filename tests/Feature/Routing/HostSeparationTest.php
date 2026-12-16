@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Admin;
+
 function hostFor(string $configKey): string
 {
     return (string) parse_url((string) config($configKey), PHP_URL_HOST);
@@ -22,6 +24,20 @@ it('serves the admin home on the admin host', function () {
     $this->withServerVariables(['HTTP_HOST' => hostFor('app.admin_url')])
         ->get(urlFor('app.admin_url'))
         ->assertRedirect(route('admin.login'));
+});
+
+it('links the authenticated admin home to the raffle list', function () {
+    $response = $this->actingAs(Admin::factory()->make(), 'admin')
+        ->withServerVariables(['HTTP_HOST' => hostFor('app.admin_url')])
+        ->get(urlFor('app.admin_url'))
+        ->assertOk();
+
+    $document = new DOMDocument;
+    $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+    $xpath = new DOMXPath($document);
+
+    expect($xpath->evaluate('string(//a[normalize-space(.) = "Ver sorteos"]/@href)'))
+        ->toBe(route('admin.raffles.index'));
 });
 
 it('serves the admin login form on the admin host', function () {
