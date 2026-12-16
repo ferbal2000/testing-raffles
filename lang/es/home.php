@@ -14,5 +14,6 @@ return [
     'admin' => [
         'title' => 'Administración de sorteos',
         'description' => 'Este espacio administrativo está separado del sitio público.',
+        'raffles_link' => 'Ver sorteos',
     ],
 ];
