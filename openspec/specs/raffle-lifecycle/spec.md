@@ -65,15 +65,13 @@ The system MUST allow a raffle to transition from `draft` to `published` only af
 
 ### Requirement: Close from published only
 
-The system MUST allow an authenticated admin to close a raffle only when its fresh committed lifecycle state is `published`, regardless of whether participation is active, already closed, or never opened. The confirmed close action SHALL serve as temporary manual certification without a separate certification record or workflow. A successful close MUST atomically set `closed`, remove public availability, freeze the participant set, close active participation, and establish conceptual eligibility for a future draw only. Closure MUST NOT create `ready_to_draw` or `drawn` state, perform a draw, or imply revenue automation.
-
-(Previously: published raffles could close, but authenticated operation, committed-state eligibility, irreversibility, participant freezing, and atomic participation closure were unspecified.)
+The system MUST allow an authenticated admin to close a raffle only when its fresh committed lifecycle state is `published`, regardless of whether participation is active, already closed, or never opened. The confirmed close action SHALL serve as temporary manual certification without a separate certification record or workflow. A successful close MUST atomically set `closed`, remove public availability, stop further registrations, and close active participation. Closure MUST NOT freeze status-based draw eligibility, perform a draw, create a `ready_to_draw` or `drawn` state, or imply revenue automation. Any draw eligibility and execution MUST be determined separately under `draw-control`.
 
 #### Scenario: Close a published raffle
 
 - GIVEN a persisted raffle whose fresh committed status is `published`
 - WHEN an authenticated admin submits the confirmed close action
-- THEN the raffle becomes `closed`, leaves public availability, and freezes its participant set
+- THEN the raffle becomes `closed`, leaves public availability, and stops accepting new registrations
 - AND any active participation closes in the same atomic outcome
 
 #### Scenario: Draft raffle cannot close directly
@@ -85,7 +83,7 @@ The system MUST allow an authenticated admin to close a raffle only when its fre
 #### Scenario: Already-closed raffle cannot close again
 
 - GIVEN a persisted raffle whose committed status is `closed`
-- WHEN an authenticated admin submits another close action
+- WHEN the close action is executed
 - THEN the system rejects the transition and mutates no lifecycle or audit data
 
 #### Scenario: Coupled closure cannot partially persist
@@ -98,8 +96,9 @@ The system MUST allow an authenticated admin to close a raffle only when its fre
 
 - GIVEN a raffle has closed successfully
 - WHEN its lifecycle meaning and persisted state are inspected
-- THEN it is conceptually eligible for a future draw but remains `closed` without `ready_to_draw` or `drawn` state
-- AND no winner selection, payment, advertising, revenue, or draw execution is implied
+- THEN it is conceptually eligible for a separate draw but remains `closed` without `ready_to_draw` or `drawn` state
+- AND closure has not fixed any draw candidate pool, selected a winner, or executed a draw
+- AND no payment, advertising, or revenue automation is implied
 
 ### Requirement: Availability fields are basic lifecycle data
 
