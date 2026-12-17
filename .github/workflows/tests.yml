@@ -60,10 +60,13 @@ jobs:
       - name: Generate app key
         run: php artisan key:generate
 
+      - name: Map the test database hostname to the runner-local service
+        run: printf '127.0.0.1 db\n' | sudo tee -a /etc/hosts > /dev/null
+
       - name: Execute tests
         env:
           DB_CONNECTION: pgsql
-          DB_HOST: 127.0.0.1
+          DB_HOST: db
           DB_PORT: 5432
           DB_DATABASE: raffles_testing
           DB_USERNAME: postgres
