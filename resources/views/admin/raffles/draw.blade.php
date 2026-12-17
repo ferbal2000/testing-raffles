@@ -1,5 +1,5 @@
 <x-layouts.app>
-    <section class="w-full max-w-3xl self-start space-y-6 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-8" aria-labelledby="draw-heading">
+    <section class="w-full self-start space-y-6 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-8" aria-labelledby="draw-heading">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <header class="min-w-0 space-y-2">
                 <p class="text-sm font-medium uppercase tracking-wide text-slate-500">{{ __('admin-raffles.draw.title') }}</p>

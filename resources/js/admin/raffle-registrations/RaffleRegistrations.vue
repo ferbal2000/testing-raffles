@@ -129,20 +129,22 @@ onBeforeUnmount(() => {
             </div>
         </dl>
         <p v-if="confirmed.rows.length === 0">0</p>
-        <table v-else>
-            <tbody>
-                <tr v-for="row in confirmed.rows" :key="row.id">
-                    <td>{{ row.name }}</td><td>{{ row.email }}</td><td>{{ row.statusLabel }}</td>
-                    <td>{{ row.createdAt }}</td><td>{{ row.linkedAccountLabel }}</td>
-                    <td>
-                        <form v-for="action in row.actions" :key="action.kind" :action="action.url" method="POST" @submit.prevent="mutate(action)">
-                            <input type="hidden" name="_token" :value="csrfToken"><input type="hidden" name="page" :value="confirmed.pagination.current">
-                            <button type="submit" :disabled="mode !== 'idle'">{{ action.label }}</button>
-                        </form>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+        <div v-else class="overflow-x-auto">
+            <table class="w-full">
+                <tbody>
+                    <tr v-for="row in confirmed.rows" :key="row.id">
+                        <td>{{ row.name }}</td><td>{{ row.email }}</td><td>{{ row.statusLabel }}</td>
+                        <td>{{ row.createdAt }}</td><td>{{ row.linkedAccountLabel }}</td>
+                        <td>
+                            <form v-for="action in row.actions" :key="action.kind" :action="action.url" method="POST" @submit.prevent="mutate(action)">
+                                <input type="hidden" name="_token" :value="csrfToken"><input type="hidden" name="page" :value="confirmed.pagination.current">
+                                <button type="submit" :disabled="mode !== 'idle'">{{ action.label }}</button>
+                            </form>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
         <nav v-if="confirmed.pagination.last > 1" :aria-label="confirmed.copy.paginationLabel">
             <a v-for="link in confirmed.pagination.links" :key="link.page" :href="link.url" :data-page="link.page"
                 :aria-current="link.current ? 'page' : undefined" @click.prevent="navigate(link.url)">{{ link.page }}</a>

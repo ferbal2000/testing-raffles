@@ -1,11 +1,11 @@
 <x-layouts.app>
-    <section class="w-full max-w-2xl self-start space-y-6 rounded-2xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
+    <section class="w-full self-start space-y-6 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-8">
         <header class="space-y-2">
             <h1 class="text-3xl font-semibold">{{ __('admin-raffles.create.title') }}</h1>
             <p class="text-slate-600">{{ __('admin-raffles.create.description') }}</p>
         </header>
 
-        <form method="POST" action="{{ route('admin.raffles.store') }}" class="space-y-6">
+        <form method="POST" action="{{ route('admin.raffles.store') }}" class="max-w-2xl space-y-6">
             @csrf
 
             <div class="space-y-2">
@@ -33,7 +33,7 @@
                         name="starts_at"
                         type="datetime-local"
                         value="{{ old('starts_at') }}"
-                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-950 shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200"
+                        class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-slate-950 shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200"
                     >
                     <p class="text-sm text-slate-500">{{ __('admin-raffles.create.fields.starts_at.help') }}</p>
                     @error('starts_at')
@@ -48,7 +48,7 @@
                         name="ends_at"
                         type="datetime-local"
                         value="{{ old('ends_at') }}"
-                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-950 shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200"
+                        class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-slate-950 shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200"
                     >
                     <p class="text-sm text-slate-500">{{ __('admin-raffles.create.fields.ends_at.help') }}</p>
                     @error('ends_at')

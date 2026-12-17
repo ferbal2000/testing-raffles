@@ -1,5 +1,5 @@
 <x-layouts.app>
-    <section class="w-full max-w-3xl self-start space-y-6 rounded-2xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
+    <section class="w-full min-w-0 self-start space-y-6 rounded-2xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <header class="space-y-2">
                 <p class="text-sm font-medium uppercase tracking-wide text-slate-500">{{ __('admin-raffles.registrations.title') }}</p>
@@ -66,8 +66,8 @@
                 <p class="mt-2 text-sm text-slate-600">{{ __('admin-raffles.registrations.empty.description') }}</p>
             </div>
         @else
-            <div class="overflow-hidden rounded-xl border border-slate-200">
-                <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full divide-y divide-slate-200 text-sm">
                     <thead class="bg-slate-50 text-left text-slate-600">
                         <tr>
                             <th scope="col" class="px-4 py-3 font-medium">{{ __('admin-raffles.registrations.columns.name') }}</th>
