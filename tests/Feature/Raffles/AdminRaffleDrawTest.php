@@ -57,19 +57,24 @@ function assertAdminDrawEvidence(TestResponse $response, RaffleDraw $draw): void
 
 it('previews current counts without selecting or storing a winner', function () {
     $raffle = Raffle::factory()->closed()->create();
+    $registrations = [];
     foreach ([
         [RaffleRegistrationStatus::Active, 5],
         [RaffleRegistrationStatus::Flagged, 2],
         [RaffleRegistrationStatus::Cancelled, 1],
     ] as [$status, $count]) {
         for ($i = 0; $i < $count; $i++) {
-            persistedRaffleRegistration($raffle, ['status' => $status]);
+            $registrations[] = persistedRaffleRegistration($raffle, [
+                'status' => $status,
+                'name' => "Participante privado {$status->value} {$i}",
+                'email' => "preview-{$status->value}-{$i}@example.test",
+            ]);
         }
     }
     persistedRaffleRegistration(Raffle::factory()->closed()->create());
     $url = adminDrawUrl($raffle);
 
-    $this->actingAs($this->admin, 'admin')->get($url)->assertOk()
+    $preview = $this->actingAs($this->admin, 'admin')->get($url)->assertOk()
         ->assertSeeText($raffle->title)
         ->assertSeeText('Inscripciones elegibles: 5')
         ->assertSeeText('Inscripciones excluidas: 3')
@@ -78,6 +83,9 @@ it('previews current counts without selecting or storing a winner', function () 
         ->assertSee('action="'.$url.'"', false)
         ->assertSee('name="_token"', false)
         ->assertDontSeeText('Resultado guardado');
+    foreach ($registrations as $registration) {
+        $preview->assertDontSee($registration->name)->assertDontSee($registration->email);
+    }
     expect(RaffleDraw::query()->count())->toBe(0)
         ->and(route('admin.raffles.draw.show', $raffle))->toBe($url)
         ->and(route('admin.raffles.draw.store', $raffle))->toBe($url);
@@ -107,7 +115,7 @@ it('confirms and replays the original result using only committed registrations 
         ->and($original->eligible_registration_ids)->toBe([$winner->id])
         ->and($original->drawn_by_admin_id)->toBe($this->admin->id)
         ->and($original->drawn_at->betweenIncluded($before, $after))->toBeTrue();
-    assertAdminDrawEvidence($this->get($url)->assertDontSeeText($winner->email), $original);
+    assertAdminDrawEvidence($this->get($url)->assertSeeText($winner->email), $original);
 
     $winner->markForReview();
     $winner->save();
@@ -119,6 +127,53 @@ it('confirms and replays the original result using only committed registrations 
     expect(RaffleDraw::query()->sole()->getRawOriginal())->toBe($original->getRawOriginal())
         ->and($raffle->fresh()->status)->toBe(RaffleStatus::Closed);
     $this->get(adminRaffleUrl('/raffles'))->assertOk()->assertSee('href="'.$url.'"', false);
+});
+
+it('shows only the recorded winner contact as escaped text alongside the saved evidence', function () {
+    $raffle = Raffle::factory()->closed()->create();
+    $winner = persistedRaffleRegistration($raffle, [
+        'name' => 'Ganadora <b>Privada</b>',
+        'email' => 'recorded-winner@example.test',
+    ]);
+    $other = persistedRaffleRegistration($raffle, [
+        'status' => RaffleRegistrationStatus::Flagged,
+        'name' => 'Otra participante privada',
+        'email' => 'other-entrant@example.test',
+    ]);
+    $original = (new ExecuteRaffleDraw)->execute($raffle, $this->admin);
+
+    $result = $this->actingAs($this->admin, 'admin')->get(adminDrawUrl($raffle));
+    assertAdminDrawEvidence($result, $original);
+    $result->assertSeeTextInOrder([
+        'Nombre de la persona ganadora: '.$winner->name,
+        'Email de la persona ganadora: '.$winner->email,
+    ])->assertSee($winner->name)->assertDontSee($winner->name, false)
+        ->assertDontSee($other->name)->assertDontSee($other->email);
+    expect(RaffleDraw::query()->sole()->getRawOriginal())->toBe($original->getRawOriginal());
+});
+
+it('keeps showing the recorded winner contact after their registration status changes', function () {
+    $raffle = Raffle::factory()->closed()->create();
+    $winner = persistedRaffleRegistration($raffle, [
+        'name' => 'Ganador que pasó a revisión',
+        'email' => 'flagged-winner@example.test',
+    ]);
+    $other = persistedRaffleRegistration($raffle, [
+        'status' => RaffleRegistrationStatus::Flagged,
+        'name' => 'Participante que ahora es elegible',
+        'email' => 'now-eligible@example.test',
+    ]);
+    $original = (new ExecuteRaffleDraw)->execute($raffle, $this->admin);
+    $winner->markForReview();
+    $winner->save();
+    $other->restoreToActive();
+    $other->save();
+
+    $result = $this->actingAs($this->admin, 'admin')->get(adminDrawUrl($raffle));
+    assertAdminDrawEvidence($result, $original);
+    $result->assertSeeText($winner->name)->assertSeeText($winner->email)
+        ->assertDontSee($other->name)->assertDontSee($other->email);
+    expect(RaffleDraw::query()->sole()->getRawOriginal())->toBe($original->getRawOriginal());
 });
 
 it('explains an empty eligible pool and rejects confirmation without writing evidence', function () {
@@ -156,14 +211,18 @@ it('denies read and write without an admin identity', function (bool $publicIden
     $pending = Raffle::factory()->closed()->create();
     $candidate = persistedRaffleRegistration($pending);
     $completed = Raffle::factory()->closed()->create();
-    persistedRaffleRegistration($completed);
+    $winner = persistedRaffleRegistration($completed, [
+        'name' => 'Ganadora solo para administradores',
+        'email' => 'admin-only-winner@example.test',
+    ]);
     $original = (new ExecuteRaffleDraw)->execute($completed, $this->admin);
     if ($publicIdentity) {
         $this->actingAs(User::factory()->create(), 'web');
     }
 
     $this->get(adminDrawUrl($completed))->assertStatus(302)->assertRedirect(route('admin.login'))
-        ->assertDontSeeText('Resultado guardado')->assertDontSeeText('IDs de las inscripciones elegibles');
+        ->assertDontSeeText('Resultado guardado')->assertDontSeeText('IDs de las inscripciones elegibles')
+        ->assertDontSee($winner->name)->assertDontSee($winner->email);
     $this->post(adminDrawUrl($pending))->assertStatus(302)->assertRedirect(route('admin.login'))
         ->assertDontSeeText('Resultado guardado');
     expect(RaffleDraw::query()->sole()->getRawOriginal())->toBe($original->getRawOriginal())
@@ -173,12 +232,16 @@ it('denies read and write without an admin identity', function (bool $publicIden
 
 it('does not expose a stored draw on the public host', function () {
     $raffle = Raffle::factory()->closed()->create();
-    persistedRaffleRegistration($raffle);
+    $winner = persistedRaffleRegistration($raffle, [
+        'name' => 'Ganador oculto en el sitio público',
+        'email' => 'private-host-winner@example.test',
+    ]);
     $original = (new ExecuteRaffleDraw)->execute($raffle, $this->admin);
     $url = rtrim(config('app.public_url'), '/')."/raffles/{$raffle->id}/draw";
 
     $this->actingAs($this->admin, 'admin')->get($url)->assertNotFound()
-        ->assertDontSeeText('Resultado guardado')->assertDontSeeText('IDs de las inscripciones elegibles');
+        ->assertDontSeeText('Resultado guardado')->assertDontSeeText('IDs de las inscripciones elegibles')
+        ->assertDontSee($winner->name)->assertDontSee($winner->email);
     expect(RaffleDraw::query()->sole()->getRawOriginal())->toBe($original->getRawOriginal());
 });
 

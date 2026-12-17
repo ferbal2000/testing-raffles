@@ -104,6 +104,8 @@ return [
         'rejected' => 'No se pudo confirmar el sorteo. Revisá los totales actuales de inscripciones.',
         'result' => 'Resultado guardado',
         'winner' => 'Inscripción ganadora:',
+        'winner_name' => 'Nombre de la persona ganadora:',
+        'winner_email' => 'Email de la persona ganadora:',
         'admin' => 'Administrador que realizó el sorteo:',
         'cutoff' => 'Fecha y hora de corte:',
         'snapshot_count' => 'Inscripciones elegibles al momento del sorteo:',
