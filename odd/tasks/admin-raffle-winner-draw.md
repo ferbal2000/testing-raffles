@@ -1,6 +1,6 @@
 # Admin Raffle Winner Draw
 Approved issue: [#84](https://github.com/ferbal2000/testing-raffles/issues/84) · Branch: `feat/admin-raffle-winner-draw` · Base: `bf607f2`.
-Current authorization: T1 verified; T2 authorized; T3 not authorized. OpenSpec proposal, design, and acceptance scenarios: `openspec/changes/admin-raffle-winner-draw/`.
+Current authorization: T1 and T2 verified; T3 authorized. Archive, external delivery, and migration of development or production data are not authorized. OpenSpec proposal, design, and acceptance scenarios: `openspec/changes/admin-raffle-winner-draw/`.
 
 ## Specs
 
@@ -17,8 +17,8 @@ S5 — Issue #84, acceptance: “Only an authenticated administrator can execute
 ## Tasks
 
 - [x] T1 — Persist one immutable draw result (S1–S3, persistence only); route: scoped implementation, PostgreSQL RED/GREEN, independent verification, native RDD review; commit: `968dbb3`. Risk: item 1 (durable evidence and migration constraints).
-- [ ] T2 — Select and commit a winner exactly once (S1–S2, S4; closed-state gate from S5); route: scoped implementation, PostgreSQL RED/GREEN with two independent connections, independent verification and native RDD review; commit: pending. Risk: item 4 (transaction ordering and concurrent confirmations).
-- [ ] T3 — Add the admin-only workflow (S4–S5); route: pending authorization and HTTP boundary verification; commit: pending.
+- [x] T2 — Select and commit a winner exactly once (S1–S2, S4; closed-state gate from S5); route: scoped implementation, PostgreSQL RED/GREEN with two independent connections, independent verification and native RDD review; commit: `3cac7db`. Risk: item 4 (transaction ordering and concurrent confirmations).
+- [ ] T3 — Add the admin-only workflow (S1 result, S4–S5); route: scoped implementation with HTTP RED/GREEN, isolated end-to-end smoke, independent verification and native RDD review; commit: pending. Risk: item 2 (admin-only result, evidence and state-changing endpoint).
 
 ## Log
 
@@ -40,4 +40,14 @@ L8 — Independent verification also passed on the exact amended commit `968dbb3
 
 L9 — User: “continuemos” in response to the proposed T2 transaction and real concurrent confirmation tests. T2 only, starting from `968dbb3`; no HTTP/panel or delivery authorization.
 
-L10 — T2 RED exited 2 (9 failures, missing draw action). The first GREEN attempt exited 1 at the timestamp assertion because the T1 PostgreSQL column rounds to whole seconds; test bounds were aligned to that declared precision, without changing T1. The focused GREEN and parent spot check each passed 9 tests (68 assertions). The isolated full suite passed 266 tests (1,428 assertions); `pg_blocking_pids` and `pg_stat_activity` showed one confirmer waiting for the other before both returned the same stored result. A narrow unexpected-writer primary-key recovery is implemented but not yet forced end-to-end. Independent verification and native assessment remain pending.
+L10 — T2 RED exited 2 (9 failures, missing draw action). The first GREEN attempt exited 1 at the timestamp assertion because the T1 PostgreSQL column rounds to whole seconds; test bounds were aligned to that declared precision, without changing T1. The focused GREEN and parent spot check each passed 9 tests (68 assertions). The isolated full suite passed 266 tests (1,428 assertions); `pg_blocking_pids` and `pg_stat_activity` showed one confirmer waiting for the other before both returned the same stored result. A narrow unexpected-writer primary-key recovery is implemented but not yet forced end-to-end.
+
+L11 — T2 committed as `3cac7db` on base `968dbb3`; all five source/test files match the isolated tested bytes. This review boundary is 441 additions and four deletions (445 diff lines incl. tracking), over the roughly 400-line advisory budget. No PR shape or over-budget exception was chosen. RDD ASSESS marked the exact committed T2 range high, risk item 4, review due.
+
+L12 — Independent verification on the isolated exact `3cac7db` archive passed 9 tests (68 assertions); committed diff check exited 0, and implementation/test bytes matched. S1, S2, S4 execution and the S5 closed-state gate passed. It observed the blocked backend and the same persisted result from both connections. The defensive primary-key recovery was inspected, not exercised by forcing an out-of-band writer; the production RNG and replica routing were inspected rather than separately exercised. The isolated Docker projects were removed.
+
+L13 — Native RDD approved exact T2 commit `3cac7db`; acknowledgement closed and consumed lineage `review-fabcd757f0416cd2`. The provider left only two informational follow-ups: R3-001 (force the out-of-band unique-key fallback end-to-end) and R3-002 (test cutoff-versus-insert timestamp across an elapsed second at storage precision). Neither is a correction or delivery permission. No T3 work or publishing occurred in T2.
+
+L14 — User: “continuemos” in response to connecting preview, confirmation and the result to the admin panel. T3 only, starting from `3cac7db`; no archive, push, PR or deployment authorization.
+
+L15 — T3 RED initially exited 1 on a fixture comparison that depended on array key order; the corrected RED exited 2 (8 missing route/link failures, one existing public-host denial passed, 30 assertions). Focused GREEN and parent spot check each passed 9 tests (116 assertions), including genuine missing-CSRF denial and no write. Full PHP suite passed 275 tests (1,544 assertions). The source files match the isolated tested bytes. Browser smoke, independent verification and RDD remain pending.

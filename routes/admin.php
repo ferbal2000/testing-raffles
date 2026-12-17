@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Admin\RaffleController;
+use App\Http\Controllers\Admin\RaffleDrawController;
 use App\Models\Admin;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,6 +30,8 @@ $registerAuthenticatedRaffleRoutes = function (): void {
     Route::get('/raffles/create', [RaffleController::class, 'create'])->name('admin.raffles.create');
     Route::get('/raffles/{raffle}/edit', [RaffleController::class, 'edit'])->name('admin.raffles.edit');
     Route::get('/raffles/{raffle}/registrations', [RaffleController::class, 'registrations'])->whereNumber('raffle')->name('admin.raffles.registrations.index');
+    Route::get('/raffles/{raffle}/draw', [RaffleDrawController::class, 'show'])->whereNumber('raffle')->name('admin.raffles.draw.show');
+    Route::post('/raffles/{raffle}/draw', [RaffleDrawController::class, 'store'])->whereNumber('raffle')->name('admin.raffles.draw.store');
     Route::post('/raffles/{raffle}/registrations/{registration}/flag', [RaffleController::class, 'flagRegistration'])->whereNumber('raffle')->whereNumber('registration')->scopeBindings()->name('admin.raffles.registrations.flag');
     Route::post('/raffles/{raffle}/registrations/{registration}/cancel', [RaffleController::class, 'cancelRegistration'])->whereNumber('raffle')->whereNumber('registration')->scopeBindings()->name('admin.raffles.registrations.cancel');
     Route::post('/raffles/{raffle}/registrations/{registration}/restore', [RaffleController::class, 'restoreRegistration'])->whereNumber('raffle')->whereNumber('registration')->scopeBindings()->name('admin.raffles.registrations.restore');
