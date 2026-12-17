@@ -105,52 +105,22 @@ bin/npm run build
 
 ## Browser verification
 
-### Admin raffle participation lifecycle
+### End-to-end raffle walkthrough
 
-The admin can manually open and close participation for published raffles. This lifecycle is separate from raffle publication.
+Use a new raffle and fictitious participant details on your local instance. After [first-time setup](#first-time-setup), start the app with `bin/dev` and run `bin/artisan migrate` if needed. Use a private window or separate browser profile for the public site so you can check it without an admin session.
 
-1. Start the app:
+| Step | What to do | Expected result |
+| --- | --- | --- |
+| 1. Create and publish | Sign in on the [admin site](http://admin.raffles.test:8000), create a raffle, and publish it from the raffle list. | A draft does not accept registrations. Publishing makes the raffle public but does not open registrations. |
+| 2. Open registrations | Open participation from the same raffle row. | The raffle now accepts registrations. |
+| 3. Register two participants | Open the raffle on the [public site](http://www.raffles.test:8000) and submit two registrations with distinct fictitious names and email addresses. Check the registrations list in the admin panel. | Both registrations appear in the admin list. |
+| 4. Close the raffle | In the admin panel, close the raffle itself, not just its registration window. | Registration ends. Closing the raffle does not draw a winner. |
+| 5. Draw and reopen the result | Open **Sorteo de ganador** from the closed raffle, confirm the draw, then return to the raffle list and open the result again. | The saved result shows the same winner, their name and email, and the draw evidence. The preview before confirmation shows eligibility counts, not contact details. |
+| 6. Check the public boundary | Return to the public window and revisit the raffle URL. | The public site does not disclose the draw result or the winner’s contact details. |
 
-   ```bash
-   bin/dev
-   ```
+If you test **closing participation** separately, use another published raffle with participation open. Closing participation ends registration without closing the raffle or enabling a draw. Invalid transitions, such as submitting from a stale tab, show feedback on the admin list.
 
-2. Apply migrations if needed:
-
-   ```bash
-   bin/artisan migrate
-   ```
-
-3. Open the admin host:
-
-   ```text
-   http://admin.raffles.test:8000
-   ```
-
-4. Sign in as an admin and go to the raffle list.
-
-5. Use an existing published raffle, or create/publish one through the admin flow.
-
-6. From the raffle row, use the participation actions:
-
-   - Open participation.
-   - Close participation.
-
-Expected behavior:
-
-- A draft raffle cannot accept participants.
-- A published raffle does not accept participants until an admin opens participation.
-- An opened raffle can accept participants through the domain rule `canAcceptParticipants()`.
-- A closed raffle no longer accepts participants.
-- Invalid transitions, such as double-submit or stale-tab actions, show feedback on the admin list.
-
-Out of scope for the current browser flow:
-
-- Public participant registration.
-- Ticket purchases.
-- Payments.
-- Automatic closure when the funding target is reached.
-- Reopening participation.
+This walkthrough does not cover ticket purchases, payments, funding-triggered closure, or reopening participation.
 
 ### Host-separated smoke tests
 
