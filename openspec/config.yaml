@@ -4,6 +4,7 @@ context: |
   Tech stack: Laravel scaffold with Blade-first rendering, Vite assets, PostgreSQL defaults, and Pest/PHPUnit test wiring.
   Architecture: Modular monolith planned under app/Modules/* with host-separated admin/public HTTP surfaces.
   Testing: Pest + PHPUnit run through the Dockerized bin/test wrapper, with feature smoke tests for the host-separated public/admin surfaces.
+  Verification: Run bin/test; no separate build command or minimum coverage threshold is configured.
   Style: Default Laravel conventions with English code/comments and Spanish application-facing copy.
 
 strict_tdd: true
@@ -38,6 +39,13 @@ testing:
     formatter:
       available: false
       command: ""
+  apply:
+    tdd: true
+    test_command: "bin/test"
+  verify:
+    test_command: "bin/test"
+    build_command: ""
+    coverage_threshold: 0
 
 rules:
   proposal:
@@ -49,13 +57,11 @@ rules:
     - Document architecture decisions and compatibility impacts before implementation.
   tasks:
     - Keep tasks small, sequenced, and aligned with existing conventions and regression coverage.
+
+operations:
   apply:
-    - Follow RED-GREEN-REFACTOR through the repository wrappers.
-    tdd: true
-    test_command: "bin/test"
-  verify:
-    test_command: "bin/test"
-    build_command: ""
-    coverage_threshold: 0
+    guidance:
+      - Follow RED-GREEN-REFACTOR through the repository wrappers.
   archive:
-    - Warn before merging destructive deltas.
+    guidance:
+      - Warn before merging destructive deltas.
