@@ -19,6 +19,12 @@
                         <dt class="inline font-medium">{{ __('admin-raffles.draw.winner') }}</dt> <dd class="inline">#{{ $draw->winner_registration_id }}</dd>
                     </div>
                     <div>
+                        <dt class="inline font-medium">{{ __('admin-raffles.draw.winner_name') }}</dt> <dd class="inline [overflow-wrap:anywhere]">{{ $winner->name }}</dd>
+                    </div>
+                    <div>
+                        <dt class="inline font-medium">{{ __('admin-raffles.draw.winner_email') }}</dt> <dd class="inline [overflow-wrap:anywhere]">{{ $winner->email }}</dd>
+                    </div>
+                    <div>
                         <dt class="inline font-medium">{{ __('admin-raffles.draw.admin') }}</dt> <dd class="inline">#{{ $draw->drawn_by_admin_id }}</dd>
                     </div>
                     <div>

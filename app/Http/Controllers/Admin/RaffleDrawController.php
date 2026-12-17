@@ -23,7 +23,10 @@ class RaffleDrawController extends Controller
         $draw = RaffleDraw::on($raffle->getConnectionName())->useWritePdo()->find($raffle->getKey());
 
         if ($draw !== null) {
-            return view('admin.raffles.draw', compact('raffle', 'draw'));
+            $winner = $raffle->registrations()->useWritePdo()
+                ->findOrFail($draw->winner_registration_id, ['name', 'email']);
+
+            return view('admin.raffles.draw', compact('raffle', 'draw', 'winner'));
         }
 
         $counts = $raffle->registrations()->useWritePdo()
