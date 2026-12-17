@@ -24,7 +24,17 @@ The system MUST expose a conventional admin raffle index at `GET /raffles` on th
 
 ### Requirement: Minimal persisted raffle rows are visible
 
-The system MUST render persisted raffles in a minimal index using existing data only. Each row MUST present the persisted raffle title as its primary visible identity and the numeric raffle ID as a separate, visible secondary reference. The title MUST render as text so authored markup is escaped rather than interpreted. Both title and ID MUST remain visible when the persisted title is the backfilled value `Sorteo #<ID>`. Each row MUST also include `status`, `starts_at`, and `ends_at`. This identity presentation MUST NOT change existing row routes, lifecycle state, action visibility, registration counts, or ordering, and MUST NOT define new business rules.
+The system MUST render persisted raffles in a minimal index using existing data only. Each row MUST also include `status`, `starts_at`, and `ends_at`.
+
+#### Scenario: Sparse raffle values still render safely
+
+- GIVEN a persisted raffle has missing or blank availability values allowed by the current schema
+- WHEN an authenticated admin opens the raffle index
+- THEN the system still shows its persisted title and numeric ID without inventing raffle data
+
+### Requirement: Persisted raffle title and ID identify each row
+
+Each row MUST present the persisted raffle title as its primary visible identity and the numeric raffle ID as a separate, visible secondary reference. This identity presentation MUST NOT change existing row routes, lifecycle state, action visibility, registration counts, or ordering, and MUST NOT define new business rules.
 
 (Previously: rows required status, availability dates, and a useful identifier or timestamp without making the persisted title primary or requiring a separate numeric ID.)
 
@@ -35,11 +45,9 @@ The system MUST render persisted raffles in a minimal index using existing data 
 - THEN each row shows its persisted title as the primary identity and its numeric ID as a visible secondary reference
 - AND the row retains its existing fields, routes, lifecycle state, actions, registration count, and ordering
 
-#### Scenario: Sparse raffle values still render safely
+### Requirement: Raffle row identity renders safely and stays visible for backfilled titles
 
-- GIVEN a persisted raffle has missing or blank availability values allowed by the current schema
-- WHEN an authenticated admin opens the raffle index
-- THEN the system still shows its persisted title and numeric ID without inventing raffle data
+The title MUST render as text so authored markup is escaped rather than interpreted. Both title and ID MUST remain visible when the persisted title is the backfilled value `Sorteo #<ID>`.
 
 #### Scenario: Authored markup is not interpreted
 
@@ -72,9 +80,9 @@ The system MUST show an explicit empty state when no raffles exist. The index MU
 - THEN it requires no wider dashboard or navigation changes
 - AND dedicated action requirements remain authoritative for row controls and feedback
 
-### Requirement: Admin raffle index provides create, edit, publication, and participation lifecycle entry points with scoped feedback
+### Requirement: Admin raffle index provides create and edit entry points
 
-The system MUST provide a minimal create entry point from the admin raffle index to `GET /raffles/create`. The system MUST also provide a minimal per-row edit entry point to `GET /raffles/{raffle}/edit` for each persisted raffle shown on the index. The system SHALL expose a confirmed admin-only publish action for draft raffles only. The system SHALL expose an admin-only manual participation open action for published raffles with null `participation_opened_at` and null `participation_closed_at`, and an admin-only manual participation close action for published raffles with non-null `participation_opened_at` and null `participation_closed_at`. The index MUST NOT expose publish actions for non-draft raffles, and MUST NOT expose participation actions for `draft`, overall `closed`, or already participation-closed raffles. After a successful raffle create, update, publish, participation open, or participation close redirect, the index MUST render scoped success feedback for that completed action only. After a rejected publish submission, the index MUST render scoped rejection feedback without inventing success feedback.
+The system MUST provide a minimal create entry point from the admin raffle index to `GET /raffles/create`. The system MUST also provide a minimal per-row edit entry point to `GET /raffles/{raffle}/edit` for each persisted raffle shown on the index.
 
 #### Scenario: Admin uses the create entry point from the index
 
@@ -82,23 +90,15 @@ The system MUST provide a minimal create entry point from the admin raffle index
 - WHEN the page is rendered
 - THEN the system shows a create entry point linking to `GET /raffles/create`
 
-#### Scenario: Index shows success feedback after create
-
-- GIVEN an admin is redirected to the index after create
-- WHEN the index page is rendered for that redirect
-- THEN the system shows a minimal success flash for the created raffle
-
 #### Scenario: Admin uses the edit entry point from the index
 
 - GIVEN one or more raffle records already exist
 - WHEN an authenticated admin opens the raffle index
 - THEN each persisted raffle row shows a minimal edit entry point linking to `GET /raffles/{raffle}/edit`
 
-#### Scenario: Index shows success feedback after update
+### Requirement: Admin raffle index provides confirmed publication for draft raffles
 
-- GIVEN an authenticated admin is redirected to the raffle index after a successful update
-- WHEN the index page is rendered for that redirect
-- THEN the system shows a minimal success flash for the updated raffle
+The system SHALL expose a confirmed admin-only publish action for draft raffles only. The index MUST NOT expose publish actions for non-draft raffles.
 
 #### Scenario: Index shows publish action only for draft raffles
 
@@ -106,11 +106,9 @@ The system MUST provide a minimal create entry point from the admin raffle index
 - WHEN an authenticated admin opens the raffle index
 - THEN only draft raffle rows show a confirmed publish action
 
-#### Scenario: Index shows scoped feedback after publish submission
+### Requirement: Admin raffle index provides manual participation actions for eligible raffles
 
-- GIVEN an authenticated admin is redirected to the index after a publish submission
-- WHEN the index page is rendered for that redirect
-- THEN the system shows minimal feedback scoped to the publish result only
+The system SHALL expose an admin-only manual participation open action for published raffles with null `participation_opened_at` and null `participation_closed_at`, and an admin-only manual participation close action for published raffles with non-null `participation_opened_at` and null `participation_closed_at`. The index MUST NOT expose participation actions for `draft`, overall `closed`, or already participation-closed raffles.
 
 #### Scenario: Index shows manual open action only for eligible raffles
 
@@ -129,6 +127,28 @@ The system MUST provide a minimal create entry point from the admin raffle index
 - GIVEN a raffle is `draft`, `closed`, or already has non-null `participation_closed_at`
 - WHEN an authenticated admin opens the raffle index
 - THEN that raffle row shows no manual participation action
+
+### Requirement: Admin raffle index shows scoped action feedback
+
+After a successful raffle create, update, publish, participation open, or participation close redirect, the index MUST render scoped success feedback for that completed action only. After a rejected publish submission, the index MUST render scoped rejection feedback without inventing success feedback.
+
+#### Scenario: Index shows success feedback after create
+
+- GIVEN an admin is redirected to the index after create
+- WHEN the index page is rendered for that redirect
+- THEN the system shows a minimal success flash for the created raffle
+
+#### Scenario: Index shows success feedback after update
+
+- GIVEN an authenticated admin is redirected to the raffle index after a successful update
+- WHEN the index page is rendered for that redirect
+- THEN the system shows a minimal success flash for the updated raffle
+
+#### Scenario: Index shows scoped feedback after publish submission
+
+- GIVEN an authenticated admin is redirected to the index after a publish submission
+- WHEN the index page is rendered for that redirect
+- THEN the system shows minimal feedback scoped to the publish result only
 
 #### Scenario: Index shows scoped success feedback after participation change
 
@@ -161,7 +181,7 @@ The system MUST provide a per-row entry point from the admin raffle index to `GE
 
 ### Requirement: Admin raffle index provides confirmed overall close action
 
-The system MUST show the confirmed overall-close control only for `published` rows, whether participation is active, closed, or never opened. It MUST hide the control for `draft` and `closed` rows. Confirmation MUST warn that active participation closes and reopening is unavailable. Success MUST produce contextual translated close-success feedback. A stale, duplicate, `draft`, or `closed` submission MUST mutate nothing, produce contextual translated rejection feedback, and no close-success feedback. Existing admin authentication behavior MUST remain unchanged. UI redesign, bulk action, reopen, and unpublish controls remain out of scope.
+The system MUST show the confirmed overall-close control only for `published` rows, whether participation is active, closed, or never opened. It MUST hide the control for `draft` and `closed` rows. Confirmation MUST warn that active participation closes and reopening is unavailable. UI redesign, bulk action, reopen, and unpublish controls remain out of scope.
 
 #### Scenario: Published rows expose the confirmed close control
 
@@ -175,6 +195,10 @@ The system MUST show the confirmed overall-close control only for `published` ro
 - GIVEN the raffle index contains `draft` and `closed` raffles
 - WHEN an authenticated admin opens the raffle index
 - THEN those rows show no overall-close control
+
+### Requirement: Admin raffle index handles overall-close submissions and feedback
+
+Success MUST produce contextual translated close-success feedback. A stale, duplicate, `draft`, or `closed` submission MUST mutate nothing, produce contextual translated rejection feedback, and no close-success feedback. Existing admin authentication behavior MUST remain unchanged.
 
 #### Scenario: Confirmed close reports scoped success
 
