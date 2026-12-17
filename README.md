@@ -115,7 +115,7 @@ Use a new raffle and fictitious participant details on your local instance. Afte
 | 2. Open registrations | Open participation from the same raffle row. | The raffle now accepts registrations. |
 | 3. Register two participants | Open the raffle on the [public site](http://www.raffles.test:8000) and submit two registrations with distinct fictitious names and email addresses. Check the registrations list in the admin panel. | Both registrations appear in the admin list. |
 | 4. Close the raffle | In the admin panel, close the raffle itself, not just its registration window. | Registration ends. Closing the raffle does not draw a winner. |
-| 5. Draw and reopen the result | Open **Sorteo de ganador** from the closed raffle, confirm the draw, then return to the raffle list and open the result again. | The saved result shows the same winner, their name and email, and the draw evidence. The preview before confirmation shows eligibility counts, not contact details. |
+| 5. Draw and reopen the result | Open **Preparar sorteo** from the closed raffle, confirm the draw, then return to the raffle list and choose **Ver resultado del sorteo**. | The saved result shows the same winner, their name and email, and the draw evidence. The preview before confirmation shows eligibility counts, not contact details. |
 | 6. Check the public boundary | Return to the public window and revisit the raffle URL. | The public site does not disclose the draw result or the winner’s contact details. |
 
 If you test **closing participation** separately, use another published raffle with participation open. Closing participation ends registration without closing the raffle or enabling a draw. Invalid transitions, such as submitting from a stale tab, show feedback on the admin list.

@@ -24,6 +24,7 @@ final class RaffleController extends Controller
         return view('admin.raffles.index', [
             'raffles' => Raffle::query()
                 ->withCount('registrations')
+                ->withExists('draw')
                 ->latest('id')
                 ->get(),
         ]);

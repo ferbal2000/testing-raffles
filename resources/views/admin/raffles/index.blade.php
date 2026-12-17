@@ -173,7 +173,7 @@
                                                 href="{{ route('admin.raffles.draw.show', $raffle) }}"
                                                 class="inline-flex items-center justify-center whitespace-normal rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700"
                                             >
-                                                {{ __('admin-raffles.draw.title') }}
+                                                {{ __($raffle->draw_exists ? 'admin-raffles.draw.view_result' : 'admin-raffles.draw.prepare') }}
                                             </a>
                                         @endif
                                     </div>

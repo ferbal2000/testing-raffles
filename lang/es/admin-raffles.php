@@ -93,6 +93,8 @@ return [
     ],
     'draw' => [
         'title' => 'Sorteo de ganador',
+        'prepare' => 'Preparar sorteo',
+        'view_result' => 'Ver resultado del sorteo',
         'back' => 'Volver al listado',
         'preview' => 'Inscripciones antes de confirmar',
         'eligible' => 'Inscripciones elegibles:',

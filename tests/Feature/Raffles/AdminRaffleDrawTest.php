@@ -257,6 +257,31 @@ it('rejects an authenticated confirmation without a CSRF token', function () {
         ->and($registration->fresh()->getRawOriginal())->toEqual($registration->getRawOriginal());
 });
 
+it('labels each closed raffle draw action by its saved result', function () {
+    $undrawn = Raffle::factory()->closed()->create();
+    $drawn = Raffle::factory()->closed()->create();
+    $draft = Raffle::factory()->create(['status' => RaffleStatus::Draft]);
+    $published = Raffle::factory()->published()->create();
+    $winner = persistedRaffleRegistration($drawn, [
+        'name' => 'Ganadora privada del listado',
+        'email' => 'private-index-winner@example.test',
+    ]);
+    (new ExecuteRaffleDraw)->execute($drawn, $this->admin);
+
+    $response = $this->actingAs($this->admin, 'admin')->get(adminRaffleUrl('/raffles'));
+
+    $response->assertOk()
+        ->assertDontSee('href="'.adminDrawUrl($draft).'"', false)
+        ->assertDontSee('href="'.adminDrawUrl($published).'"', false)
+        ->assertDontSee($winner->name)->assertDontSee($winner->email)
+        ->assertDontSeeText('IDs de las inscripciones elegibles');
+
+    foreach ([[$undrawn, 'Preparar sorteo'], [$drawn, 'Ver resultado del sorteo']] as [$raffle, $label]) {
+        $href = preg_quote(adminDrawUrl($raffle), '~');
+        expect($response->getContent())->toMatch('~<a\b[^>]*\bhref="'.$href.'"[^>]*>\s*'.preg_quote($label, '~').'\s*</a>~u');
+    }
+});
+
 it('links only closed raffles from the index and leaves ordinary closure independent of drawing', function () {
     $closed = Raffle::factory()->closed()->create();
     $published = Raffle::factory()->published()->participationClosed()->create();
@@ -264,11 +289,12 @@ it('links only closed raffles from the index and leaves ordinary closure indepen
     $index = adminRaffleUrl('/raffles');
 
     $this->actingAs($this->admin, 'admin')->get($index)->assertOk()
-        ->assertSee('href="'.adminDrawUrl($closed).'"', false)->assertSeeText('Sorteo de ganador')
+        ->assertSee('href="'.adminDrawUrl($closed).'"', false)->assertSeeText('Preparar sorteo')
         ->assertDontSee('href="'.adminDrawUrl($published).'"', false);
     $this->post(adminRaffleUrl("/raffles/{$published->id}/close"))->assertStatus(302)->assertRedirect($index);
     $this->get($index)->assertOk()->assertSeeText('El sorteo se cerró.')
-        ->assertSee('href="'.adminDrawUrl($published).'"', false);
+        ->assertSee('href="'.adminDrawUrl($published).'"', false)->assertSeeText('Preparar sorteo')
+        ->assertDontSeeText('Ver resultado del sorteo');
     expect(RaffleDraw::query()->count())->toBe(0)
         ->and($published->fresh()->status)->toBe(RaffleStatus::Closed)
         ->and($candidate->fresh()->getRawOriginal())->toEqual($candidate->getRawOriginal());
