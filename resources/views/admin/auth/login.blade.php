@@ -1,11 +1,11 @@
 <x-layouts.app>
-    <section class="w-full max-w-md space-y-6 rounded-2xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
+    <section class="w-full space-y-6 rounded-2xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
         <header class="space-y-2">
             <h1 class="text-3xl font-semibold">{{ __('home.admin.title') }}</h1>
             <p class="text-slate-600">{{ __('admin-auth.login_description') }}</p>
         </header>
 
-        <form method="POST" action="{{ route('admin.login.store') }}" class="space-y-4">
+        <form method="POST" action="{{ route('admin.login.store') }}" class="max-w-md space-y-4">
             @csrf
 
             <div class="space-y-2">

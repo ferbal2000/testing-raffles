@@ -9,7 +9,7 @@
         @endif
     </head>
     <body class="min-h-screen bg-slate-50 text-slate-950">
-        <main class="mx-auto flex min-h-screen max-w-4xl items-center px-6 py-12">
+        <main class="flex min-h-screen items-center px-5 py-12 lg:px-10">
             {{ $slot }}
         </main>
     </body>

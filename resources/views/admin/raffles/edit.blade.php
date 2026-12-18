@@ -1,12 +1,12 @@
 <x-layouts.app>
-    <section class="w-full max-w-2xl self-start space-y-6 rounded-2xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
+    <section class="w-full self-start space-y-6 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-8">
         <header class="space-y-2">
             <h1 class="text-3xl font-semibold">{{ __('admin-raffles.edit.title') }}</h1>
             <p class="text-slate-600">{{ __('admin-raffles.edit.description') }}</p>
             <p class="text-sm text-slate-500">{{ __('admin-raffles.edit.identity', ['id' => $raffle->id]) }}</p>
         </header>
 
-        <form method="POST" action="{{ route('admin.raffles.update', $raffle) }}" class="space-y-6">
+        <form method="POST" action="{{ route('admin.raffles.update', $raffle) }}" class="max-w-2xl space-y-6">
             @csrf
             @method('PATCH')
 
@@ -35,7 +35,7 @@
                         name="starts_at"
                         type="datetime-local"
                         value="{{ old('starts_at', $raffle->starts_at?->format('Y-m-d\TH:i')) }}"
-                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-950 shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200"
+                        class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-slate-950 shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200"
                     >
                     <p class="text-sm text-slate-500">{{ __('admin-raffles.edit.fields.starts_at.help') }}</p>
                     @error('starts_at')
@@ -50,7 +50,7 @@
                         name="ends_at"
                         type="datetime-local"
                         value="{{ old('ends_at', $raffle->ends_at?->format('Y-m-d\TH:i')) }}"
-                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-950 shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200"
+                        class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-slate-950 shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200"
                     >
                     <p class="text-sm text-slate-500">{{ __('admin-raffles.edit.fields.ends_at.help') }}</p>
                     @error('ends_at')

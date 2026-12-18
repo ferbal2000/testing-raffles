@@ -1,5 +1,5 @@
 <x-layouts.app>
-    <section class="space-y-6">
+    <section class="w-full space-y-6">
         <div class="space-y-4">
         <h1 class="text-3xl font-semibold">{{ __('home.admin.title') }}</h1>
         <p class="text-slate-600">{{ __('home.admin.description') }}</p>

@@ -1,5 +1,5 @@
 <x-layouts.app>
-    <section class="space-y-6">
+    <section class="w-full space-y-6">
         <div class="space-y-2">
             <p class="text-sm font-medium uppercase tracking-wide text-slate-500">{{ __('public-raffles.title') }}</p>
             <h1 class="text-3xl font-semibold text-slate-950">{{ $raffle->title }}</h1>
@@ -62,7 +62,7 @@
                     </p>
                 </div>
 
-                <form method="POST" action="{{ route('public.raffles.participation.store', $raffle) }}" class="grid gap-4 sm:grid-cols-2">
+                <form method="POST" action="{{ route('public.raffles.participation.store', $raffle) }}" class="grid max-w-2xl gap-4 sm:grid-cols-2">
                     @csrf
 
                     <div class="space-y-2">
