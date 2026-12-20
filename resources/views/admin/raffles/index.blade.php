@@ -84,6 +84,7 @@
                             <th scope="col" class="px-4 py-3 font-medium">{{ __('admin-raffles.index.columns.starts_at') }}</th>
                             <th scope="col" class="px-4 py-3 font-medium">{{ __('admin-raffles.index.columns.ends_at') }}</th>
                             <th scope="col" class="px-4 py-3 font-medium">{{ __('admin-raffles.index.columns.created_at') }}</th>
+                            <th scope="col" class="px-4 py-3 font-medium">{{ __('admin-raffles.index.columns.registrations') }}</th>
                             <th scope="col" class="px-4 py-3 font-medium">{{ __('admin-raffles.index.columns.actions') }}</th>
                         </tr>
                     </thead>
@@ -97,6 +98,13 @@
                                 <td class="whitespace-nowrap px-4 py-3">{{ $raffle->ends_at?->format('Y-m-d H:i') ?? __('admin-raffles.index.placeholder') }}</td>
                                 <td class="whitespace-nowrap px-4 py-3">{{ $raffle->created_at?->format('Y-m-d H:i') ?? __('admin-raffles.index.placeholder') }}</td>
                                 <td class="whitespace-nowrap px-4 py-3">
+                                    <a
+                                        href="{{ route('admin.raffles.registrations.index', $raffle) }}"
+                                        aria-label="{{ __('admin-raffles.index.actions.view_registrations', ['count' => $raffle->registrations_count, 'raffle' => $raffle->title]) }}"
+                                        class="font-medium tabular-nums text-slate-700 underline hover:text-slate-950"
+                                    >{{ $raffle->registrations_count }}</a>
+                                </td>
+                                <td class="whitespace-nowrap px-4 py-3">
                                     <div class="flex flex-wrap items-center gap-2">
                                         <a
                                             href="{{ route('admin.raffles.edit', $raffle) }}"
@@ -104,17 +112,6 @@
                                         >
                                             {{ __('admin-raffles.index.actions.edit') }}
                                         </a>
-
-                                        <a
-                                            href="{{ route('admin.raffles.registrations.index', $raffle) }}"
-                                            class="inline-flex items-center justify-center rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-100"
-                                        >
-                                            {{ __('admin-raffles.index.actions.registrations') }}
-                                        </a>
-
-                                        <span class="text-xs text-slate-500">
-                                            {{ trans_choice('admin-raffles.index.registration_count', $raffle->registrations_count, ['count' => $raffle->registrations_count]) }}
-                                        </span>
 
                                         @if ($raffle->status === \App\Enums\RaffleStatus::Published)
                                             <a
