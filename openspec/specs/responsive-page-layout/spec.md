@@ -7,7 +7,7 @@ Defines the shared page width and gutters for the public and admin sites, with r
 ## Requirements
 
 ### Requirement: Shared page width and gutters
-The public raffle catalog and detail, authenticated admin pages, and admin sign-in SHALL use an uncapped page shell. The shell's content area SHALL leave 20 CSS pixels on each side at narrow widths and 40 CSS pixels on each side at desktop widths.
+The public raffle catalog and detail, authenticated admin pages, and admin sign-in SHALL use an uncapped page shell. The desktop breakpoint is `64rem` (Tailwind `lg`, equivalent to 1024 CSS pixels with a 16 CSS pixel browser default font size). The shell's content area SHALL leave 20 CSS pixels on each side below the breakpoint and 40 CSS pixels on each side at or above it.
 
 #### Scenario: Narrow public and admin pages
 - **GIVEN** a visitor opens an in-scope page in the appropriate signed-in or signed-out state
