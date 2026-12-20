@@ -101,8 +101,7 @@ it('shows a registrations entry point for every persisted raffle row', function 
     raffleIndexResponse($admin)
         ->assertOk()
         ->assertSee(route('admin.raffles.registrations.index', $firstRaffle), escape: false)
-        ->assertSee(route('admin.raffles.registrations.index', $secondRaffle), escape: false)
-        ->assertSeeText('Inscripciones');
+        ->assertSee(route('admin.raffles.registrations.index', $secondRaffle), escape: false);
 });
 
 it('links only published raffle rows to their public detail on the configured origin', function () {
@@ -135,7 +134,7 @@ it('links only published raffle rows to their public detail on the configured or
     }
 });
 
-it('shows persisted registration counts for zero and non-zero raffle rows', function () {
+it('shows numeric registration counts in a dedicated column', function () {
     $admin = Admin::factory()->create();
     $raffleWithoutRegistrations = Raffle::factory()->create();
     $raffleWithRegistrations = Raffle::factory()->create();
@@ -143,12 +142,28 @@ it('shows persisted registration counts for zero and non-zero raffle rows', func
     persistedRaffleRegistration($raffleWithRegistrations, ['email' => 'first@example.com']);
     persistedRaffleRegistration($raffleWithRegistrations, ['email' => 'second@example.com']);
 
-    raffleIndexResponse($admin)
+    $html = raffleIndexResponse($admin)
         ->assertOk()
-        ->assertSee(route('admin.raffles.registrations.index', $raffleWithoutRegistrations), escape: false)
-        ->assertSee(route('admin.raffles.registrations.index', $raffleWithRegistrations), escape: false)
-        ->assertSeeText('0 inscripciones')
-        ->assertSeeText('2 inscripciones');
+        ->assertDontSeeText('0 inscripciones')
+        ->assertDontSeeText('2 inscripciones')
+        ->getContent();
+
+    $document = new DOMDocument;
+    $document->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING);
+    $xpath = new DOMXPath($document);
+    $heading = '//thead/tr/th[normalize-space()="Inscripciones"]';
+    expect($xpath->query($heading)->length)->toBe(1);
+    $column = 1 + (int) $xpath->evaluate("count({$heading}/preceding-sibling::th)");
+
+    foreach ([[$raffleWithoutRegistrations, '0'], [$raffleWithRegistrations, '2']] as [$raffle, $count]) {
+        $row = '//tbody/tr[normalize-space(td[2])="'.$raffle->id.'"]';
+        $cell = $xpath->query($row."/td[{$column}]")->item(0);
+        $link = $xpath->query('./a', $cell)->item(0);
+
+        expect(trim($cell->textContent))->toBe($count)
+            ->and($link?->getAttribute('href'))->toBe(route('admin.raffles.registrations.index', $raffle))
+            ->and($xpath->query($row.'//*[normalize-space()="Inscripciones"]')->length)->toBe(0);
+    }
 });
 
 it('shows an explicit empty state when no raffles exist', function () {

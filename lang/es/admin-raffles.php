@@ -8,7 +8,7 @@ return [
         'actions' => [
             'create' => 'Crear sorteo',
             'edit' => 'Editar',
-            'registrations' => 'Inscripciones',
+            'view_registrations' => ':count — Ver inscripciones de :raffle',
             'view_public_page' => 'Ver página pública',
             'publish' => 'Publicar',
             'publish_confirm' => '¿Publicar este sorteo?',
@@ -17,7 +17,6 @@ return [
             'close' => 'Cerrar sorteo',
             'close_confirm' => '¿Cerrar este sorteo? Si la participación está activa, se cerrará. No se puede reabrir en esta versión.',
         ],
-        'registration_count' => '{0} 0 inscripciones|{1} 1 inscripción|[2,*] :count inscripciones',
         'flash' => [
             'publish_success' => 'El sorteo se publicó.',
             'close_success' => 'El sorteo se cerró.',
@@ -34,6 +33,7 @@ return [
             'starts_at' => 'Inicio',
             'ends_at' => 'Fin',
             'created_at' => 'Creado',
+            'registrations' => 'Inscripciones',
             'actions' => 'Acciones',
         ],
         'empty' => [
