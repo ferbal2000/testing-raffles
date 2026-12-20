@@ -707,8 +707,13 @@ it('canonicalizes pagination for html and negotiated json', function (string $qu
 it('keeps complete pagination and status forms functional without javascript', function () {
     $admin = Admin::factory()->create();
     $raffle = Raffle::factory()->create();
-    $older = persistedRaffleRegistration($raffle);
-    RaffleRegistration::factory()->count(25)->create(['raffle_id' => $raffle->id]);
+    $older = persistedRaffleRegistration($raffle, ['email' => 'no-js-pagination-older@example.com']);
+    foreach (range(1, 25) as $position) {
+        RaffleRegistration::factory()->create([
+            'raffle_id' => $raffle->id,
+            'email' => "no-js-pagination-{$position}@example.com",
+        ]);
+    }
     $pageTwo = route('admin.raffles.registrations.index', [$raffle, 'page' => 2]);
 
     $this->actingAs($admin, 'admin')->withServerVariables(['HTTP_HOST' => adminRaffleHost()])
@@ -770,8 +775,13 @@ it('rejects every invalid nested identity without mutation or snapshot', functio
 it('returns authoritative negotiated mutation success and stale snapshots on a canonical page', function () {
     $admin = Admin::factory()->create();
     $raffle = Raffle::factory()->create();
-    $registration = persistedRaffleRegistration($raffle);
-    RaffleRegistration::factory()->count(25)->create(['raffle_id' => $raffle->id]);
+    $registration = persistedRaffleRegistration($raffle, ['email' => 'mutation-pagination-older@example.com']);
+    foreach (range(1, 25) as $position) {
+        RaffleRegistration::factory()->create([
+            'raffle_id' => $raffle->id,
+            'email' => "mutation-pagination-{$position}@example.com",
+        ]);
+    }
     $url = route('admin.raffles.registrations.flag', [$raffle, $registration]);
 
     $success = $this->actingAs($admin, 'admin')->withServerVariables(['HTTP_HOST' => adminRaffleHost()])
