@@ -9,6 +9,7 @@ return [
             'create' => 'Crear sorteo',
             'edit' => 'Editar',
             'registrations' => 'Inscripciones',
+            'view_public_page' => 'Ver página pública',
             'publish' => 'Publicar',
             'publish_confirm' => '¿Publicar este sorteo?',
             'open_participation' => 'Abrir participación',

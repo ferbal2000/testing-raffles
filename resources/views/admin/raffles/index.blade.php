@@ -116,6 +116,15 @@
                                             {{ trans_choice('admin-raffles.index.registration_count', $raffle->registrations_count, ['count' => $raffle->registrations_count]) }}
                                         </span>
 
+                                        @if ($raffle->status === \App\Enums\RaffleStatus::Published)
+                                            <a
+                                                href="{{ rtrim(config('app.public_url'), '/').route('public.raffles.show', $raffle, absolute: false) }}"
+                                                class="inline-flex items-center justify-center whitespace-normal rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700"
+                                            >
+                                                {{ __('admin-raffles.index.actions.view_public_page') }}
+                                            </a>
+                                        @endif
+
                                         @if ($raffle->canPublish())
                                             <form method="POST" action="{{ route('admin.raffles.publish', $raffle) }}" onsubmit="return confirm(@js(__('admin-raffles.index.actions.publish_confirm')))">
                                                 @csrf
