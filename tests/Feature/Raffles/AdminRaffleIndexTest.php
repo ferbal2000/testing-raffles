@@ -105,6 +105,36 @@ it('shows a registrations entry point for every persisted raffle row', function 
         ->assertSeeText('Inscripciones');
 });
 
+it('links only published raffle rows to their public detail on the configured origin', function () {
+    config(['app.public_url' => 'https://public.example.test:8443/']);
+
+    $admin = Admin::factory()->create();
+    $published = [
+        Raffle::factory()->published()->create(),
+        Raffle::factory()->published()->openedForParticipation()->create(),
+        Raffle::factory()->published()->participationClosed()->create(),
+    ];
+    $notPublished = [Raffle::factory()->create(), Raffle::factory()->closed()->create()];
+
+    $html = raffleIndexResponse($admin)->assertOk()->getContent();
+    $document = new DOMDocument;
+    $document->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING);
+    $xpath = new DOMXPath($document);
+    $links = fn (Raffle $raffle) => $xpath->query(
+        '//tbody/tr[normalize-space(td[2])="'.$raffle->id.'"]//a[normalize-space()="Ver página pública"]'
+    );
+
+    foreach ($published as $raffle) {
+        $matches = $links($raffle);
+        expect($matches->length)->toBe(1)
+            ->and($matches->item(0)->getAttribute('href'))->toBe("https://public.example.test:8443/raffles/{$raffle->id}");
+    }
+
+    foreach ($notPublished as $raffle) {
+        expect($links($raffle)->length)->toBe(0);
+    }
+});
+
 it('shows persisted registration counts for zero and non-zero raffle rows', function () {
     $admin = Admin::factory()->create();
     $raffleWithoutRegistrations = Raffle::factory()->create();
