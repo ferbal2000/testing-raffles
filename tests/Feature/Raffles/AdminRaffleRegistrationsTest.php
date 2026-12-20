@@ -680,7 +680,12 @@ it('bounds snapshot page links for very large registration totals', function () 
 it('canonicalizes pagination for html and negotiated json', function (string $query, int $page, string $canonicalQuery) {
     $admin = Admin::factory()->create();
     $raffle = Raffle::factory()->create();
-    RaffleRegistration::factory()->count(26)->create(['raffle_id' => $raffle->id]);
+    foreach (range(1, 26) as $position) {
+        RaffleRegistration::factory()->create([
+            'raffle_id' => $raffle->id,
+            'email' => "canonical-pagination-{$position}@example.com",
+        ]);
+    }
     $base = adminRaffleUrl("/raffles/{$raffle->id}/registrations");
 
     $this->actingAs($admin, 'admin')->withServerVariables(['HTTP_HOST' => adminRaffleHost()])
