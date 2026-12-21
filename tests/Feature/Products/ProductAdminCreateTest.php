@@ -17,13 +17,14 @@ function productCreateFormResponse(Admin $admin): \Illuminate\Testing\TestRespon
         ->get(productAdminUrl('/products/create'));
 }
 
-it('shows the product create form with accessible fields and no image upload yet', function () {
+it('shows the product create form with accessible fields including optional image', function () {
     $admin = Admin::factory()->create();
 
     $response = productCreateFormResponse($admin)
         ->assertOk()
         ->assertSeeText('Crear producto')
         ->assertSee('action="'.route('admin.products.store').'"', escape: false)
+        ->assertSee('enctype="multipart/form-data"', escape: false)
         ->assertSee('name="_token"', escape: false)
         ->assertSee('for="name"', escape: false)
         ->assertSee('id="name"', escape: false)
@@ -38,8 +39,12 @@ it('shows the product create form with accessible fields and no image upload yet
         ->assertSee('name="price"', escape: false)
         ->assertSee('type="text"', escape: false)
         ->assertSee('inputmode="decimal"', escape: false)
+        ->assertSee('for="image"', escape: false)
+        ->assertSee('id="image"', escape: false)
+        ->assertSee('name="image"', escape: false)
+        ->assertSee('type="file"', escape: false)
+        ->assertSee('accept="image/jpeg,image/png,image/webp"', escape: false)
         ->assertDontSee('type="number"', escape: false)
-        ->assertDontSee('name="image"', escape: false)
         ->assertSeeText('Crear producto');
 
     expect($response->getContent())->toContain('required');
@@ -381,22 +386,28 @@ it('ignores unapproved request attributes when creating a product', function () 
             'raffle_id' => $raffle->id,
             'stock' => 10,
             'currency' => 'EUR',
+            'image_path' => 'client-supplied.png',
+            'image_mime' => 'image/png',
         ])
         ->assertRedirect(route('admin.products.index'));
 
     $product = Product::query()->sole();
 
-    expect($product->getAttributes())->toHaveKeys(['id', 'name', 'description', 'price_cents', 'created_at', 'updated_at'])
+    expect($product->getAttributes())->toHaveKeys(['id', 'name', 'description', 'price_cents', 'image_path', 'image_mime', 'created_at', 'updated_at'])
         ->and(array_keys($product->getAttributes()))->toEqualCanonicalizing([
             'id',
             'name',
             'description',
             'price_cents',
+            'image_path',
+            'image_mime',
             'created_at',
             'updated_at',
         ])
         ->and($product->id)->not->toBe(987654)
         ->and($product->price_cents)->toBe(1000)
+        ->and($product->image_path)->toBeNull()
+        ->and($product->image_mime)->toBeNull()
         ->and($raffle->fresh()->status->value)->toBe('draft')
         ->and($raffle->fresh()->title)->toBe($raffle->title);
 });

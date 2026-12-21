@@ -11,6 +11,9 @@ return [
         'price' => [
             'label' => 'Precio de referencia (USD)',
         ],
+        'image' => [
+            'label' => 'Imagen',
+        ],
     ],
     'index' => [
         'title' => 'Productos',
@@ -47,6 +50,10 @@ return [
                 'label' => 'Precio de referencia (USD)',
                 'help' => 'Obligatorio, mayor que cero y con hasta dos decimales. Usá punto como separador decimal.',
             ],
+            'image' => [
+                'label' => 'Imagen (opcional)',
+                'help' => 'Opcional. Formatos JPG, PNG o WebP de hasta 2 MiB y 4096 × 4096 píxeles.',
+            ],
         ],
         'actions' => [
             'submit' => 'Crear producto',
@@ -73,6 +80,14 @@ return [
                 'label' => 'Precio de referencia (USD)',
                 'help' => 'Obligatorio, mayor que cero y con hasta dos decimales. Usá punto como separador decimal.',
             ],
+            'image' => [
+                'label' => 'Imagen (opcional)',
+                'help' => 'Opcional. Subí una imagen para reemplazar la actual. Formatos JPG, PNG o WebP de hasta 2 MiB y 4096 × 4096 píxeles.',
+            ],
+        ],
+        'image' => [
+            'current' => 'Imagen actual',
+            'alt' => 'Imagen actual de :name',
         ],
         'actions' => [
             'submit' => 'Guardar cambios',
@@ -91,5 +106,13 @@ return [
         'price_required' => 'Ingresá un precio de referencia en USD.',
         'price_string' => 'El precio de referencia debe ser texto.',
         'price_invalid' => 'Ingresá un precio de referencia válido en USD, mayor que cero y con hasta dos decimales.',
+        'image_file' => 'La imagen debe ser un archivo válido.',
+        'image_type' => 'La imagen debe ser un archivo JPG, PNG o WebP.',
+        'image_max' => 'La imagen no puede superar los 2 MiB (2048 KiB).',
+        'image_dimensions' => 'La imagen no puede superar los 4096 × 4096 píxeles.',
+        'image_uploaded' => 'No se pudo cargar la imagen.',
+    ],
+    'errors' => [
+        'image_save_failed' => 'No se pudo guardar la imagen del producto. Intentá nuevamente.',
     ],
 ];

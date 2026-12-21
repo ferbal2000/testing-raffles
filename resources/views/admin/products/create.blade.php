@@ -5,7 +5,7 @@
             <p class="text-slate-600">{{ __('admin-products.create.description') }}</p>
         </header>
 
-        <form method="POST" action="{{ route('admin.products.store') }}" class="max-w-2xl space-y-6">
+        <form method="POST" action="{{ route('admin.products.store') }}" enctype="multipart/form-data" class="max-w-2xl space-y-6">
             @csrf
 
             <div class="space-y-2">
@@ -57,6 +57,22 @@
                 <p id="price-help" class="text-sm text-slate-500">{{ __('admin-products.create.fields.price.help') }}</p>
                 @error('price')
                     <p id="price-error" role="alert" class="text-sm text-red-600">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div class="space-y-2">
+                <label for="image" class="text-sm font-medium text-slate-700">{{ __('admin-products.create.fields.image.label') }}</label>
+                <input
+                    id="image"
+                    name="image"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    @error('image') aria-invalid="true" aria-describedby="image-help image-error" @else aria-describedby="image-help" @enderror
+                    class="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-950 shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200"
+                >
+                <p id="image-help" class="text-sm text-slate-500">{{ __('admin-products.create.fields.image.help') }}</p>
+                @error('image')
+                    <p id="image-error" role="alert" class="text-sm text-red-600">{{ $message }}</p>
                 @enderror
             </div>
 

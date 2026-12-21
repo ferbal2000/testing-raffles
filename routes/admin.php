@@ -50,6 +50,7 @@ $registerAuthenticatedProductRoutes = function (): void {
     Route::post('/products', [ProductController::class, 'store'])->name('admin.products.store');
     Route::get('/products/{product}/edit', [ProductController::class, 'edit'])->whereNumber('product')->name('admin.products.edit');
     Route::patch('/products/{product}', [ProductController::class, 'update'])->whereNumber('product')->name('admin.products.update');
+    Route::get('/products/{product}/image', [ProductController::class, 'image'])->whereNumber('product')->name('admin.products.image.show');
 };
 
 if (is_string($adminHost) && $adminHost !== '') {

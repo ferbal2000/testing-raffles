@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Model;
     'name',
     'description',
     'price_cents',
+    'image_path',
+    'image_mime',
 ])]
 class Product extends Model
 {
@@ -33,5 +35,10 @@ class Product extends Model
     public function formattedPrice(): string
     {
         return UsdReferencePrice::format($this->price_cents);
+    }
+
+    public function hasImage(): bool
+    {
+        return $this->image_path !== null && $this->image_mime !== null;
     }
 }
