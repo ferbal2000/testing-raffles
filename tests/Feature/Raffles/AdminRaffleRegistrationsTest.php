@@ -807,6 +807,249 @@ it('rejects malformed negotiated mutation payloads without changing confirmed st
     expect($registration->fresh()->status)->toBe(RaffleRegistrationStatus::Active);
 });
 
+it('filters registrations by status while preserving whole-raffle totals and newest-first order', function () {
+    $admin = Admin::factory()->create();
+    $raffle = Raffle::factory()->create();
+
+    foreach ([
+        'activeOlder' => ['Active Older', 'active-older@example.com', RaffleRegistrationStatus::Active, '2026-07-01 09:00:00'],
+        'flagged' => ['Flagged Guest', 'flagged-filter@example.com', RaffleRegistrationStatus::Flagged, '2026-07-02 10:00:00'],
+        'activeNewer' => ['Active Newer', 'active-newer@example.com', RaffleRegistrationStatus::Active, '2026-07-03 11:00:00'],
+        'cancelled' => ['Cancelled Guest', 'cancelled-filter@example.com', RaffleRegistrationStatus::Cancelled, '2026-07-04 12:00:00'],
+    ] as $key => [$name, $email, $status, $createdAt]) {
+        $registration = persistedRaffleRegistration($raffle, compact('name', 'email', 'status'));
+        $registration->forceFill(['created_at' => CarbonImmutable::parse($createdAt)])->save();
+    }
+
+    $cases = [
+        'active' => ['Active Newer', 'Active Older'],
+        'flagged' => ['Flagged Guest'],
+        'cancelled' => ['Cancelled Guest'],
+    ];
+    $allNames = ['Cancelled Guest', 'Active Newer', 'Flagged Guest', 'Active Older'];
+
+    foreach ($cases as $status => $visibleNames) {
+        $response = $this->actingAs($admin, 'admin')
+            ->withServerVariables(['HTTP_HOST' => adminRaffleHost()])
+            ->get(adminRaffleUrl("/raffles/{$raffle->id}/registrations?status={$status}"));
+
+        $response->assertOk()
+            ->assertSeeInOrder($visibleNames, escape: false)
+            ->assertSeeText('2 activas')
+            ->assertSeeText('1 para revisión')
+            ->assertSeeText('1 cancelada')
+            ->assertSeeText('4 inscripciones registradas')
+            ->assertSee(route('admin.raffles.registrations.index', [$raffle]), escape: false)
+            ->assertSee(route('admin.raffles.registrations.index', [$raffle, 'status' => 'active']), escape: false)
+            ->assertSee(route('admin.raffles.registrations.index', [$raffle, 'status' => 'flagged']), escape: false)
+            ->assertSee(route('admin.raffles.registrations.index', [$raffle, 'status' => 'cancelled']), escape: false);
+
+        foreach (array_diff($allNames, $visibleNames) as $hiddenName) {
+            $response->assertDontSeeText($hiddenName);
+        }
+    }
+
+    $this->actingAs($admin, 'admin')
+        ->withServerVariables(['HTTP_HOST' => adminRaffleHost()])
+        ->get(adminRaffleUrl("/raffles/{$raffle->id}/registrations"))
+        ->assertOk()
+        ->assertSeeInOrder($allNames, escape: false);
+
+    $json = $this->actingAs($admin, 'admin')->withServerVariables(['HTTP_HOST' => adminRaffleHost()])
+        ->getJson(adminRaffleUrl("/raffles/{$raffle->id}/registrations?status=active"))
+        ->assertOk()->json();
+
+    expect($json['filter'])->toBe('active')
+        ->and($json['counts'])->toBe(['active' => 2, 'flagged' => 1, 'cancelled' => 1, 'total' => 4])
+        ->and(array_column($json['rows'], 'status'))->toBe(['active', 'active'])
+        ->and($json['rows'][0]['name'])->toBe('Active Newer')
+        ->and($json['pagination'])->toMatchArray([
+            'current' => 1,
+            'last' => 1,
+            'total' => 2,
+            'canonicalUrl' => adminRaffleUrl("/raffles/{$raffle->id}/registrations?status=active"),
+        ]);
+});
+
+it('canonicalizes malformed, sparse, and unrelated status filter queries', function (string $query, string $canonicalQuery, int $page) {
+    $admin = Admin::factory()->create();
+    $raffle = Raffle::factory()->create();
+    foreach (range(1, 26) as $position) {
+        persistedRaffleRegistration($raffle, [
+            'email' => "status-canonical-{$position}@example.com",
+            'status' => RaffleRegistrationStatus::Active,
+        ]);
+    }
+    persistedRaffleRegistration($raffle, [
+        'email' => 'status-canonical-flagged@example.com',
+        'status' => RaffleRegistrationStatus::Flagged,
+    ]);
+    $base = adminRaffleUrl("/raffles/{$raffle->id}/registrations");
+
+    $this->actingAs($admin, 'admin')->withServerVariables(['HTTP_HOST' => adminRaffleHost()])
+        ->get($base.$query)->assertRedirect($base.$canonicalQuery);
+
+    $this->actingAs($admin, 'admin')->withServerVariables(['HTTP_HOST' => adminRaffleHost()])
+        ->getJson($base.$query)->assertOk()
+        ->assertJsonPath('pagination.current', $page)
+        ->assertJsonPath('pagination.canonicalUrl', $base.$canonicalQuery);
+})->with([
+    'malformed value' => ['?status=nope', '', 1],
+    'non-canonical all value' => ['?status=all', '', 1],
+    'empty value' => ['?status=', '', 1],
+    'malformed array' => ['?status%5B%5D=active', '', 1],
+    'case-sensitive value' => ['?status=ACTIVE', '', 1],
+    'explicit active page one' => ['?status=active&page=1', '?status=active', 1],
+    'active over last page' => ['?status=active&page=99', '?status=active&page=2', 2],
+    'sparse filter clamps page' => ['?status=flagged&page=2', '?status=flagged', 1],
+    'unrelated parameter removed' => ['?status=active&foo=bar', '?status=active', 1],
+    'canonical query order' => ['?page=2&status=active', '?status=active&page=2', 2],
+]);
+
+it('distinguishes filtered zero results from a truly empty raffle', function () {
+    $admin = Admin::factory()->create();
+    $raffle = Raffle::factory()->create();
+    persistedRaffleRegistration($raffle, [
+        'name' => 'Only Active Guest',
+        'email' => 'only-active@example.com',
+        'status' => RaffleRegistrationStatus::Active,
+    ]);
+    $emptyRaffle = Raffle::factory()->create();
+
+    $this->actingAs($admin, 'admin')->withServerVariables(['HTTP_HOST' => adminRaffleHost()])
+        ->get(adminRaffleUrl("/raffles/{$raffle->id}/registrations?status=cancelled"))
+        ->assertOk()
+        ->assertSeeText('No hay inscripciones con este estado.')
+        ->assertDontSeeText('Todavía no hay inscripciones para este sorteo.')
+        ->assertSeeText('1 activa')
+        ->assertSeeText('0 canceladas')
+        ->assertSeeText('1 inscripción registrada');
+
+    $this->actingAs($admin, 'admin')->withServerVariables(['HTTP_HOST' => adminRaffleHost()])
+        ->get(adminRaffleUrl("/raffles/{$emptyRaffle->id}/registrations?status=active"))
+        ->assertOk()
+        ->assertSeeText('Todavía no hay inscripciones para este sorteo.')
+        ->assertDontSeeText('No hay inscripciones con este estado.')
+        ->assertSeeText('0 activas');
+});
+
+it('paginates filtered registrations and preserves the filter in canonical links and snapshots', function () {
+    $admin = Admin::factory()->create();
+    $raffle = Raffle::factory()->create();
+    $activeIds = [];
+    foreach (range(1, 26) as $position) {
+        $activeIds[] = persistedRaffleRegistration($raffle, [
+            'name' => "Filtered Active {$position}",
+            'email' => "filtered-active-{$position}@example.com",
+            'status' => RaffleRegistrationStatus::Active,
+        ])->id;
+    }
+    persistedRaffleRegistration($raffle, [
+        'name' => 'Filtered Flagged',
+        'email' => 'filtered-flagged@example.com',
+        'status' => RaffleRegistrationStatus::Flagged,
+    ]);
+
+    $base = adminRaffleUrl("/raffles/{$raffle->id}/registrations");
+    $pageTwo = $this->actingAs($admin, 'admin')->withServerVariables(['HTTP_HOST' => adminRaffleHost()])
+        ->getJson($base.'?status=active&page=2')->assertOk()->json();
+
+    expect(array_column($pageTwo['rows'], 'id'))->toBe([$activeIds[0]])
+        ->and($pageTwo['counts'])->toBe(['active' => 26, 'flagged' => 1, 'cancelled' => 0, 'total' => 27])
+        ->and($pageTwo['filter'])->toBe('active')
+        ->and($pageTwo['pagination'])->toMatchArray([
+            'current' => 2,
+            'last' => 2,
+            'perPage' => 25,
+            'total' => 26,
+            'canonicalUrl' => $base.'?status=active&page=2',
+        ])
+        ->and($pageTwo['pagination']['links'])->toBe([
+            ['page' => 1, 'url' => $base.'?status=active', 'current' => false],
+            ['page' => 2, 'url' => $base.'?status=active&page=2', 'current' => true],
+        ]);
+
+    $this->actingAs($admin, 'admin')->withServerVariables(['HTTP_HOST' => adminRaffleHost()])
+        ->get($base.'?status=active&page=2')->assertOk()
+        ->assertSeeText('Filtered Active 1')
+        ->assertDontSeeText('Filtered Active 26')
+        ->assertDontSeeText('Filtered Flagged')
+        ->assertSee(e($base.'?status=active'), escape: false);
+
+    $this->actingAs($admin, 'admin')->withServerVariables(['HTTP_HOST' => adminRaffleHost()])
+        ->get($base.'?status=active')->assertOk()
+        ->assertSee(e($base.'?status=active&page=2'), escape: false);
+});
+
+it('preserves the selected status filter through html actions and clamps the page after a row leaves the filter', function () {
+    $admin = Admin::factory()->create();
+    $raffle = Raffle::factory()->create();
+    $registrations = [];
+    foreach (range(1, 26) as $position) {
+        $registrations[$position] = persistedRaffleRegistration($raffle, [
+            'name' => sprintf('Action Active %03d', $position),
+            'email' => "action-active-{$position}@example.com",
+            'status' => RaffleRegistrationStatus::Active,
+        ]);
+    }
+    $leaving = $registrations[1];
+    $base = adminRaffleUrl("/raffles/{$raffle->id}/registrations");
+
+    $this->actingAs($admin, 'admin')->withServerVariables(['HTTP_HOST' => adminRaffleHost()])
+        ->get($base.'?status=active&page=2')->assertOk()
+        ->assertSeeText('Action Active 001')
+        ->assertSee('<input type="hidden" name="page" value="2">', escape: false)
+        ->assertSee('<input type="hidden" name="status" value="active">', escape: false);
+
+    $flagUrl = route('admin.raffles.registrations.flag', [$raffle, $leaving]);
+    $this->actingAs($admin, 'admin')->withServerVariables(['HTTP_HOST' => adminRaffleHost()])
+        ->post($flagUrl, ['page' => 2, 'status' => 'active'])
+        ->assertRedirect($base.'?status=active')
+        ->assertSessionHas('admin.raffles.registration_status_flag_success', 'La inscripción se marcó para revisión.');
+    expect($leaving->fresh()->status)->toBe(RaffleRegistrationStatus::Flagged);
+
+    $this->actingAs($admin, 'admin')->withServerVariables(['HTTP_HOST' => adminRaffleHost()])
+        ->get($base.'?status=active')->assertOk()
+        ->assertSeeText('La inscripción se marcó para revisión.')
+        ->assertDontSeeText('Action Active 001')
+        ->assertSeeText('Action Active 002')
+        ->assertSeeText('25 activas')
+        ->assertSeeText('1 para revisión')
+        ->assertSeeText('26 inscripciones registradas')
+        ->assertSee('<input type="hidden" name="status" value="active">', escape: false);
+});
+
+it('preserves the selected status filter through negotiated status actions and stale conflicts', function () {
+    $admin = Admin::factory()->create();
+    $raffle = Raffle::factory()->create();
+    $activeA = persistedRaffleRegistration($raffle, ['name' => 'Negotiated Active A', 'status' => RaffleRegistrationStatus::Active]);
+    $activeB = persistedRaffleRegistration($raffle, ['name' => 'Negotiated Active B', 'status' => RaffleRegistrationStatus::Active]);
+
+    $flagUrl = route('admin.raffles.registrations.flag', [$raffle, $activeA]);
+    $success = $this->actingAs($admin, 'admin')->withServerVariables(['HTTP_HOST' => adminRaffleHost()])
+        ->postJson($flagUrl, ['page' => 1, 'status' => 'active'])->assertOk()->json();
+
+    expect($success['feedback'])->toBe(trans('admin-raffles.registrations.flash.flag_success'))
+        ->and($success['snapshot']['filter'])->toBe('active')
+        ->and(array_column($success['snapshot']['rows'], 'id'))->toBe([$activeB->id])
+        ->and($success['snapshot']['counts'])->toBe(['active' => 1, 'flagged' => 1, 'cancelled' => 0, 'total' => 2])
+        ->and($success['snapshot']['pagination'])->toMatchArray(['current' => 1, 'last' => 1, 'total' => 1]);
+
+    $stale = $this->actingAs($admin, 'admin')->withServerVariables(['HTTP_HOST' => adminRaffleHost()])
+        ->postJson($flagUrl, ['page' => 1, 'status' => 'active'])->assertConflict()->json();
+    expect($stale['feedback'])->toBe(trans('admin-raffles.registrations.errors.status_unavailable'))
+        ->and($stale['snapshot']['filter'])->toBe('active')
+        ->and($stale['snapshot']['counts'])->toBe(['active' => 1, 'flagged' => 1, 'cancelled' => 0, 'total' => 2]);
+
+    $restoreUrl = route('admin.raffles.registrations.restore', [$raffle, $activeA]);
+    $restored = $this->actingAs($admin, 'admin')->withServerVariables(['HTTP_HOST' => adminRaffleHost()])
+        ->postJson($restoreUrl, ['page' => 1, 'status' => 'flagged'])->assertOk()->json();
+    expect($restored['snapshot']['filter'])->toBe('flagged')
+        ->and($restored['snapshot']['rows'])->toBe([])
+        ->and($restored['snapshot']['pagination'])->toMatchArray(['current' => 1, 'last' => 1, 'total' => 0])
+        ->and($restored['snapshot']['counts'])->toBe(['active' => 2, 'flagged' => 0, 'cancelled' => 0, 'total' => 2]);
+});
+
 it('returns 419 for an authenticated negotiated mutation without a csrf token', function () {
     $admin = Admin::factory()->create();
     $raffle = Raffle::factory()->create();
