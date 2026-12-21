@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import RaffleRegistrations from './RaffleRegistrations.vue';
@@ -308,6 +310,52 @@ describe('status filter navigation', () => {
         const empty = render(emptySnapshot());
         expect(empty.text()).toContain('Todavía no hay inscripciones.');
         expect(empty.text()).not.toContain('No hay inscripciones con este estado.');
+    });
+});
+
+describe('status filter presentation', () => {
+    const stylesheet = () => readFileSync(resolve(process.cwd(), 'resources/css/app.css'), 'utf8');
+    const rule = (selector, source) => {
+        const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return source.match(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+    };
+
+    it('renders a visible filter label, shared styling hook, and non-color current selection', () => {
+        const wrapper = render(filteredSnapshot('active'));
+        const label = wrapper.get('#registration-status-filter-label');
+        expect(label.text()).toBe('Filtrar por estado');
+        expect(label.classes()).toContain('registration-status-filter__label');
+        const nav = wrapper.get('nav[aria-labelledby="registration-status-filter-label"]');
+        expect(nav.classes()).toContain('registration-status-filter__nav');
+        expect(wrapper.get('.registration-status-filter').classes()).toContain('registration-status-filter');
+        const links = wrapper.findAll('.registration-status-filter__link');
+        expect(links).toHaveLength(4);
+        const current = links.filter(link => link.attributes('aria-current') === 'page');
+        expect(current).toHaveLength(1);
+        expect(current[0].text()).toBe('Activas');
+        expect(current[0].attributes('href')).toBe(url(1, 'active'));
+        expect(links.find(link => link.attributes('data-filter') === 'flagged').attributes('aria-current')).toBeUndefined();
+    });
+
+    it('defines shared layout, touch target, focus, and selected-state styles in the scoped stylesheet', () => {
+        const source = stylesheet();
+        const root = rule('.registration-status-filter', source);
+        const nav = rule('.registration-status-filter__nav', source);
+        const link = rule('.registration-status-filter__link', source);
+        const current = rule('.registration-status-filter__link[aria-current="page"]', source);
+        const focus = rule('.registration-status-filter__link:focus-visible', source);
+        expect(root).toMatch(/display:\s*flex/);
+        expect(root).toMatch(/flex-wrap:\s*wrap/);
+        expect(root).toMatch(/gap:/);
+        expect(nav).toMatch(/flex-wrap:\s*wrap/);
+        expect(link).toMatch(/display:\s*inline-flex/);
+        expect(link).toMatch(/min-height:\s*2\.75rem/);
+        expect(link).toMatch(/border:[^;]*var\(--color-slate-300\)/);
+        expect(link).toMatch(/color:[^;]*var\(--color-slate-700\)/);
+        expect(current).toMatch(/font-weight:\s*600/);
+        expect(current).toMatch(/border-color:[^;]*var\(--color-slate-/);
+        expect(focus).toMatch(/outline:\s*2px solid/);
+        expect(focus).toMatch(/outline-offset:/);
     });
 });
 
