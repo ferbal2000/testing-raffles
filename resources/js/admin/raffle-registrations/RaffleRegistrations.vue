@@ -135,10 +135,14 @@ onBeforeUnmount(() => {
 
 <template>
     <div :aria-busy="mode !== 'idle'">
-        <nav :aria-label="confirmed.copy.filterLabel">
-            <a v-for="filter in confirmed.filters" :key="filter.value" :href="filter.url" :data-filter="filter.value"
-                :aria-current="filter.current ? 'page' : undefined" @click.prevent="navigate(filter.url)">{{ filter.label }}</a>
-        </nav>
+        <div class="registration-status-filter">
+            <p id="registration-status-filter-label" class="registration-status-filter__label">{{ confirmed.copy.filterLabel }}</p>
+            <nav aria-labelledby="registration-status-filter-label" class="registration-status-filter__nav">
+                <a v-for="filter in confirmed.filters" :key="filter.value" :href="filter.url" :data-filter="filter.value"
+                    class="registration-status-filter__link" :aria-current="filter.current ? 'page' : undefined"
+                    @click.prevent="navigate(filter.url)">{{ filter.label }}</a>
+            </nav>
+        </div>
         <dl>
             <div v-for="key in ['active', 'flagged', 'cancelled', 'total']" :key="key">
                 <dt>{{ confirmed.copy.summary[key] }}</dt><dd>{{ confirmed.counts[key] }}</dd>

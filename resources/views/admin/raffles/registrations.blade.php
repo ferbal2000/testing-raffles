@@ -60,17 +60,20 @@
             </dl>
         </section>
 
-        <nav aria-label="{{ __('admin-raffles.registrations.filter.label') }}" class="flex flex-wrap gap-2">
-            @foreach ($snapshot['filters'] as $filter)
-                <a
-                    href="{{ $filter['url'] }}"
-                    @if ($filter['current']) aria-current="page" @endif
-                    class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
-                >
-                    {{ $filter['label'] }}
-                </a>
-            @endforeach
-        </nav>
+        <div class="registration-status-filter">
+            <p id="registration-status-filter-label" class="registration-status-filter__label">{{ __('admin-raffles.registrations.filter.label') }}</p>
+            <nav aria-labelledby="registration-status-filter-label" class="registration-status-filter__nav">
+                @foreach ($snapshot['filters'] as $filter)
+                    <a
+                        href="{{ $filter['url'] }}"
+                        @if ($filter['current']) aria-current="page" @endif
+                        class="registration-status-filter__link"
+                    >
+                        {{ $filter['label'] }}
+                    </a>
+                @endforeach
+            </nav>
+        </div>
 
         @if ($snapshot['rows'] === [])
             <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6">
