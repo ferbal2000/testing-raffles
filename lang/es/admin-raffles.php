@@ -130,6 +130,13 @@ return [
             'session_expired' => 'La sesión administrativa venció.',
             'login' => 'Iniciar sesión',
         ],
+        'filter' => [
+            'label' => 'Filtrar por estado',
+            'all' => 'Todas',
+            'active' => 'Activas',
+            'flagged' => 'Para revisión',
+            'cancelled' => 'Canceladas',
+        ],
         'summary' => [
             'active_label' => 'Activas',
             'active_count' => '{0} 0 activas|{1} 1 activa|[2,*] :count activas',
@@ -178,6 +185,10 @@ return [
         'empty' => [
             'title' => 'Todavía no hay inscripciones para este sorteo.',
             'description' => 'Cuando alguien se registre, la lista aparecerá acá.',
+        ],
+        'filtered_empty' => [
+            'title' => 'No hay inscripciones con este estado.',
+            'description' => 'Probá con otro estado para ver otras inscripciones.',
         ],
     ],
 ];

@@ -60,10 +60,27 @@
             </dl>
         </section>
 
+        <nav aria-label="{{ __('admin-raffles.registrations.filter.label') }}" class="flex flex-wrap gap-2">
+            @foreach ($snapshot['filters'] as $filter)
+                <a
+                    href="{{ $filter['url'] }}"
+                    @if ($filter['current']) aria-current="page" @endif
+                    class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+                >
+                    {{ $filter['label'] }}
+                </a>
+            @endforeach
+        </nav>
+
         @if ($snapshot['rows'] === [])
             <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6">
-                <p class="text-lg font-medium text-slate-900">{{ __('admin-raffles.registrations.empty.title') }}</p>
-                <p class="mt-2 text-sm text-slate-600">{{ __('admin-raffles.registrations.empty.description') }}</p>
+                @if ($snapshot['filter'] !== 'all' && $snapshot['counts']['total'] > 0)
+                    <p class="text-lg font-medium text-slate-900">{{ __('admin-raffles.registrations.filtered_empty.title') }}</p>
+                    <p class="mt-2 text-sm text-slate-600">{{ __('admin-raffles.registrations.filtered_empty.description') }}</p>
+                @else
+                    <p class="text-lg font-medium text-slate-900">{{ __('admin-raffles.registrations.empty.title') }}</p>
+                    <p class="mt-2 text-sm text-slate-600">{{ __('admin-raffles.registrations.empty.description') }}</p>
+                @endif
             </div>
         @else
             <div class="overflow-x-auto rounded-xl border border-slate-200">
@@ -95,6 +112,9 @@
                                                 <form method="POST" action="{{ $action['url'] }}">
                                                     @csrf
                                                     <input type="hidden" name="page" value="{{ $snapshot['pagination']['current'] }}">
+                                                    @if ($snapshot['filter'] !== 'all')
+                                                        <input type="hidden" name="status" value="{{ $snapshot['filter'] }}">
+                                                    @endif
                                                     <button
                                                         type="submit"
                                                         class="rounded-lg border border-slate-300 px-2 py-1 text-xs font-medium text-slate-800 transition hover:bg-slate-50"

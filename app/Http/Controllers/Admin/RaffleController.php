@@ -47,9 +47,16 @@ final class RaffleController extends Controller
         $rawPage = $request->query('page');
         $validPage = is_string($rawPage) && preg_match('/^[1-9][0-9]*$/', $rawPage) === 1;
         $requestedPage = $validPage ? (int) $rawPage : 1;
-        $snapshot = $this->registrationSnapshot($raffle, $requestedPage);
+        $status = $this->registrationStatusFilter($request->query('status'));
+        $snapshot = $this->registrationSnapshot($raffle, $requestedPage, $status);
         $currentPage = $snapshot['pagination']['current'];
-        $canonicalQuery = $currentPage === 1 ? [] : ['page' => (string) $currentPage];
+        $canonicalQuery = [];
+        if ($status !== null) {
+            $canonicalQuery['status'] = $status;
+        }
+        if ($currentPage !== 1) {
+            $canonicalQuery['page'] = (string) $currentPage;
+        }
 
         if ($request->expectsJson()) {
             return response()->json($snapshot);
@@ -260,6 +267,7 @@ final class RaffleController extends Controller
         Request $request,
     ): RedirectResponse|JsonResponse {
         $page = $request->input('page');
+        $status = $this->registrationStatusFilter($request->input('status'));
         $validPage = (is_int($page) && $page > 0)
             || (is_string($page) && preg_match('/^[1-9][0-9]*$/', $page) === 1);
         if ($request->expectsJson() && ! $validPage) {
@@ -279,13 +287,13 @@ final class RaffleController extends Controller
         } catch (InvalidRaffleRegistrationTransition) {
             if ($request->expectsJson()) {
                 return response()->json([
-                    'snapshot' => $this->registrationSnapshot($raffle, $page),
+                    'snapshot' => $this->registrationSnapshot($raffle, $page, $status),
                     'feedback' => trans('admin-raffles.registrations.errors.status_unavailable'),
                 ], 409);
             }
 
             return redirect()
-                ->to($this->registrationIndexUrl($raffle, $page))
+                ->to($this->registrationIndexUrl($raffle, $page, $status))
                 ->withErrors([
                     'registration_status' => trans('admin-raffles.registrations.errors.status_unavailable'),
                 ]);
@@ -293,32 +301,52 @@ final class RaffleController extends Controller
 
         if ($request->expectsJson()) {
             return response()->json([
-                'snapshot' => $this->registrationSnapshot($raffle, $page),
+                'snapshot' => $this->registrationSnapshot($raffle, $page, $status),
                 'feedback' => $flashMessage,
             ]);
         }
 
         return redirect()
-            ->to($this->registrationIndexUrl($raffle, $page))
+            ->to($this->registrationIndexUrl($raffle, $page, $status))
             ->with($flashKey, $flashMessage);
     }
 
-    private function registrationIndexUrl(Raffle $raffle, mixed $page): string
+    private function registrationStatusFilter(mixed $value): ?string
     {
-        $lastPage = max(1, (int) ceil($raffle->registrations()->count() / RaffleRegistrationSnapshot::PER_PAGE));
+        return is_string($value) ? RaffleRegistrationStatus::tryFrom($value)?->value : null;
+    }
+
+    private function registrationIndexUrl(Raffle $raffle, mixed $page, ?string $status = null): string
+    {
+        $registrationsQuery = $raffle->registrations();
+        if ($status !== null) {
+            $registrationsQuery->where('status', $status);
+        }
+        $lastPage = max(1, (int) ceil((clone $registrationsQuery)->count() / RaffleRegistrationSnapshot::PER_PAGE));
         $validPage = (is_int($page) && $page > 0)
             || (is_string($page) && preg_match('/^[1-9][0-9]*$/', $page) === 1);
         $page = $validPage ? min((int) $page, $lastPage) : 1;
+        $parameters = [$raffle];
+        if ($status !== null) {
+            $parameters['status'] = $status;
+        }
+        if ($page !== 1) {
+            $parameters['page'] = $page;
+        }
 
-        return route('admin.raffles.registrations.index', $page === 1 ? [$raffle] : [$raffle, 'page' => $page]);
+        return route('admin.raffles.registrations.index', $parameters);
     }
 
     /** @return array<string, mixed> */
-    private function registrationSnapshot(Raffle $raffle, mixed $page): array
+    private function registrationSnapshot(Raffle $raffle, mixed $page, ?string $status = null): array
     {
-        $lastPage = max(1, (int) ceil($raffle->registrations()->count() / RaffleRegistrationSnapshot::PER_PAGE));
+        $registrationsQuery = $raffle->registrations();
+        if ($status !== null) {
+            $registrationsQuery->where('status', $status);
+        }
+        $lastPage = max(1, (int) ceil((clone $registrationsQuery)->count() / RaffleRegistrationSnapshot::PER_PAGE));
         $page = min(max((int) $page, 1), $lastPage);
-        $registrations = $raffle->registrations()
+        $registrations = $registrationsQuery
             ->select(['id', 'raffle_id', 'user_id', 'name', 'email', 'status', 'created_at'])
             ->latest('id')->paginate(RaffleRegistrationSnapshot::PER_PAGE, ['*'], 'page', $page);
         $raffle->loadCount([
@@ -328,6 +356,6 @@ final class RaffleController extends Controller
             'registrations as cancelled_registrations_count' => fn ($query) => $query->where('status', RaffleRegistrationStatus::Cancelled),
         ]);
 
-        return RaffleRegistrationSnapshot::make($raffle, $registrations);
+        return RaffleRegistrationSnapshot::make($raffle, $registrations, $status);
     }
 }
