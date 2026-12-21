@@ -38,6 +38,15 @@ return [
             'report' => false,
         ],
 
+        'products_private' => [
+            'driver' => 'local',
+            'root' => storage_path('app/product-images-private'),
+            'serve' => false,
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
