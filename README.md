@@ -19,6 +19,16 @@ Then open:
 
 Do not use bare `localhost` for browser verification. Routes are intentionally host-scoped.
 
+## Feature development and future UX/UI design
+
+Build features with a usable, accessible interface now. A dedicated UX/UI and visual design phase will follow; the final look and placement of controls do not need to be settled before each feature ships.
+
+- Keep business rules and state independent of styling and control placement. A later redesign should be able to move a control or change its presentation without rewriting what it does.
+- Preserve the same behavior in server-rendered and JavaScript-enhanced views. Test outcomes rather than markup or placement unless those details are part of an accessibility requirement or a user-facing contract.
+- For example, a registration filter can use the URL as its source of truth and preserve the selected filter across pagination, whether the control sits above the table or in a mobile menu.
+
+Design the interaction first when navigation, accessibility, or the order of steps determines how the feature works. Otherwise, keep the current interface usable and defer visual polish, layout, and design-system choices until the dedicated design phase.
+
 ## Identity boundary
 
 - `app/Models/User.php` and the `users` table currently represent PUBLIC website users only.
