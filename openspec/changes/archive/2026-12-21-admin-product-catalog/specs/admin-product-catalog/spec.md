@@ -121,7 +121,7 @@ The system MUST require a product name of at most 100 characters and MUST allow 
 
 ### Requirement: Required positive exact USD reference price
 
-The system MUST require a USD reference price that is strictly greater than zero, at most 99999999.99, and has at most two decimal places. The submitted value MUST be an unsigned decimal string using a dot decimal separator; zero, negative, scientific notation, comma separators, extra decimal places, non-numeric values, and values above the maximum MUST be rejected. The price MUST be persisted exactly as an integer amount of USD cents and MUST NOT use binary floating-point storage or arithmetic. The product list and forms MUST display the price as a USD reference value with two decimal places. The price is a reference value only; it MUST NOT represent a payment, checkout amount, cash prize, or currency conversion.
+The system MUST require an unsigned decimal-string USD reference price greater than zero and at most 99999999.99, using a dot and at most two decimal places. It MUST persist exact integer cents without floating-point arithmetic and display two decimal places. It MUST NOT introduce payments, cash prizes, or currency conversion.
 
 #### Scenario: Valid reference prices are accepted and persisted exactly
 
@@ -178,7 +178,7 @@ The system MUST allow creating a product without an image and adding an image la
 
 ### Requirement: Product images are private and served only to admins by product identity
 
-The system MUST store product images on a private filesystem disk with no public storage link, no public URL, and no public temporary URL. The application MUST generate opaque storage keys and MUST NOT use user-controlled paths, disk names, or original filenames for storage or retrieval. The system MUST expose an admin-authenticated image response at `GET /products/{product}/image` on the admin host, addressed only by numeric product identity, using the stored validated image content type. Requests for a product without an image MUST return not found, and guests, public identities, and callers on the public host MUST NOT retrieve product images.
+Product images MUST use a private disk outside public and other serving-enabled roots, without public links or URLs. Only authenticated admins on the admin host MAY retrieve images via `GET /products/{product}/image`, by numeric product identity. Opaque keys MUST be application-generated, never client filenames, paths, or disks. Responses MUST use validated image MIME types and return 404 when absent or unreadable.
 
 #### Scenario: Admin retrieves a product image by product identity
 
@@ -202,7 +202,7 @@ The system MUST store product images on a private filesystem disk with no public
 
 ### Requirement: Image storage and replacement are safe
 
-Image writes MUST be atomic with the database change from the caller's perspective: a storage failure MUST NOT create or update a product, MUST NOT report success, and MUST preserve any existing image. On replacement, the old image MUST remain referenced and available until the database commit succeeds, and the old file MUST NOT be deleted before that commit. If the database change fails after a new file is written, the previous product and image MUST remain unchanged and any unreferenced new file MUST be cleaned up on a best-effort basis. A text-only edit MUST preserve the existing product image without storage changes.
+Storage or database failure MUST NOT partially save a product or report success. Replacement MUST preserve the old file and committed reference until the outermost database commit succeeds. A rollback MUST preserve the previous product and image and attempt best-effort cleanup of the new file. Old-file cleanup after commit MUST be best-effort. Text-only edits MUST leave image metadata and storage unchanged.
 
 #### Scenario: Storage failure on create persists nothing
 

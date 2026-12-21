@@ -8,7 +8,7 @@ Define the documentation-only map of delivered raffle state changes that should 
 
 ### Requirement: Delivered observable changes are mapped
 
-The system MUST document realtime-update candidates only for delivered behavior. The map SHALL cover screens affected by raffle publication, authenticated-admin overall closure, participation open/close, guest registration creation, persisted count visibility, and admin status changes including review-clearing restore to active. Future event names MAY appear only as non-implemented planning labels; runtime broadcasting, events, listeners, channels, dispatch, and automatic refresh remain out of scope.
+The system MUST document future realtime-update candidates only for delivered, observable admin and public state changes. Future event labels MUST remain non-implemented planning labels; runtime broadcasting, events, listeners, channels, dispatch, automatic refresh, and automatic behavior changes remain out of scope.
 
 | Change | Admin candidates | Public candidates | Future label |
 |---|---|---|---|
@@ -18,6 +18,7 @@ The system MUST document realtime-update candidates only for delivered behavior.
 | Participation closed | Admin raffle list, registration-list context | Public detail count visibility | `ParticipationClosed` (not implemented) |
 | Guest registration created | Admin raffle-list counts, registration-list summary | Public detail count visibility while open | `RegistrationCreated` (not implemented) |
 | Registration flagged, cancelled, or restored to active from flagged | Admin registration-list status/totals | None | `RegistrationStatusChanged` (not implemented) |
+| Admin product created, edited, or image replaced | Admin product list and edit | None | `ProductUpdated` (not implemented) |
 
 (Previously: raffle closure was mapped generically rather than as the delivered authenticated-admin close workflow.)
 
@@ -48,6 +49,15 @@ The system MUST document realtime-update candidates only for delivered behavior.
 - WHEN the candidate map is reviewed
 - THEN the admin registration list MUST be a future update candidate
 - AND no public screen or runtime transport SHALL be implied
+
+#### Scenario: Delivered admin product change is captured as future-only
+
+- GIVEN admin product creation, editing, or image replacement is delivered
+- WHEN the candidate map is reviewed
+- THEN the admin product list and edit screens MUST be future update candidates
+- AND no public catalog or public screen SHALL be implied
+- AND the `ProductUpdated` label MUST be marked not implemented
+- AND no runtime event, listener, channel, dispatch, broadcast, or auto-refresh SHALL be implied
 
 #### Scenario: Undelivered workflow is excluded
 
