@@ -29,6 +29,15 @@ Build features with a usable, accessible interface now. A dedicated UX/UI and vi
 
 Design the interaction first when navigation, accessibility, or the order of steps determines how the feature works. Otherwise, keep the current interface usable and defer visual polish, layout, and design-system choices until the dedicated design phase.
 
+## Admin product catalog
+
+The admin site includes a product catalog prerequisite for future raffle prizes. Authenticated administrators can list, create, and edit products at `http://admin.raffles.test:8000/products`, and the admin home links to the catalog while keeping the existing raffle link.
+
+- Products are non-monetary goods with a required name (up to 100 characters; duplicate names are allowed), an optional plain-text description (up to 5000 characters; blank input is stored as absent), and a required positive USD reference price.
+- The reference price uses an unsigned decimal string with a dot separator and at most two decimals. It is stored exactly as an integer amount of USD cents (from `0.01` to `99999999.99` USD) and displayed with two decimal places. It is only a reference value, not a payment or cash prize.
+- Product management exists only for authenticated admins on the admin host. There is no deletion action, no public product catalog or detail page, and no association with raffles, draws, or winners.
+- Product deletion, public exposure, raffle associations, bundles, stock, fulfillment, payments, and currency conversion remain out of scope. Optional product images are planned for a later work unit.
+
 ## Identity boundary
 
 - `app/Models/User.php` and the `users` table currently represent PUBLIC website users only.
