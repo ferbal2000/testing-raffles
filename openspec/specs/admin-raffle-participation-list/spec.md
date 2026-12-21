@@ -46,7 +46,7 @@ The system MUST expose an `admin-host` `GET /raffles/{raffle}/registrations` pag
 
 ### Requirement: Explicit empty and sparse registration states
 
-The system MUST show an explicit empty state when a raffle has no stored registrations. The system MUST also render registrations that lack an existing linked-user signal without inventing account linkage. Active rows MAY show only flag/cancel actions, flagged rows MUST show only restore-to-active / clear-review, and cancelled rows MUST show no mutation.
+The system MUST show an explicit empty state when a raffle has no stored registrations, and MUST show a distinct filtered-zero state when the selected status filter matches none while the raffle has stored registrations. The system MUST also render registrations that lack an existing linked-user signal without inventing account linkage. Active rows MAY show only flag/cancel actions, flagged rows MUST show only restore-to-active / clear-review, and cancelled rows MUST show no mutation.
 (Previously: only eligible active registration status actions could be shown on sparse registration rows.)
 
 #### Scenario: Raffle has no registrations
@@ -61,6 +61,40 @@ The system MUST show an explicit empty state when a raffle has no stored registr
 - WHEN an authenticated admin opens the registrations page
 - THEN the system still shows the registration row
 - AND the page does not invent account linkage
+
+#### Scenario: Filtered zero results stay distinct from a true empty list
+
+- GIVEN a raffle has stored registrations but none match the selected status filter
+- WHEN an authenticated admin opens or navigates to that filtered URL
+- THEN the system shows the filtered-zero state rather than the no-registrations empty state
+- AND the whole-raffle summary counts remain visible
+- AND a raffle with no stored registrations still shows the no-registrations empty state
+
+### Requirement: URL-backed status filter
+
+The system MUST let authenticated admins filter the registration list by status: All, Active, Flagged, or Cancelled. The canonical query MUST use `status=active`, `status=flagged`, or `status=cancelled`, and MUST omit `status` for All. Missing, malformed, empty, array, unknown, or explicit non-canonical `status` values MUST canonicalize to All using the existing GET redirect style. Unrelated query parameters MUST NOT survive canonicalization. Filter state MUST be URL-backed and work through links without JavaScript, with Spanish copy. Selecting another filter MUST navigate to page 1 for that filter. Pagination links, browser history navigation, and status actions MUST preserve the selected filter, including when a row leaves the filtered results and the current page clamps to the last matching page. Whole-raffle summary counts MUST remain unchanged by filtering; only matching rows and filtered pagination totals change. Action permissions, error paths, and preexisting unfiltered behavior MUST NOT change. No search or other list redesign is included.
+
+#### Scenario: Filter rows without changing whole-raffle totals
+
+- GIVEN a raffle has active, flagged, and cancelled registrations
+- WHEN the admin opens `?status=active`, `?status=flagged`, `?status=cancelled`, or the unfiltered URL
+- THEN only matching rows render newest-first for a selected status, or all rows render unfiltered
+- AND the summary still reports whole-raffle active, flagged, cancelled, and total counts
+
+#### Scenario: Canonical status query and linkable filters
+
+- GIVEN the admin requests a supported, malformed, or unrelated-parameter filter query
+- WHEN canonicalization runs for HTML or negotiated JSON
+- THEN the canonical URL uses ordered `status` then `page` query parameters only, omitting `status` for All and omitting `page` for page 1
+- AND filter links expose the canonical URLs for All, Active, Flagged, and Cancelled
+
+#### Scenario: Filter persists through pagination, history, and status actions
+
+- GIVEN the admin selected a status filter on a paginated list
+- WHEN the admin pages, uses `popstate`, or performs an allowed status action through HTML or JSON
+- THEN the authoritative response and canonical URL keep the selected filter
+- AND a row that leaves the filtered results updates filtered pagination to clamp to the last matching page
+- AND action permissions and error feedback behave exactly as before
 
 ### Requirement: Read-only current raffle registration summary
 
@@ -82,23 +116,24 @@ The system MUST show summary counts for the current raffle on `GET /raffles/{raf
 
 ### Requirement: Canonical registration pagination
 
-Pages MUST contain 25 descending registration IDs without overlap, except sparse last pages. Counts MUST cover the raffle. Missing, malformed, zero, or negative `page` MUST canonicalize to page 1; over-last to the last page; empty raffles to page 1.
+Pages MUST contain 25 descending registration IDs without overlap, except sparse last pages. Counts MUST cover the raffle. When a status filter is selected, page rows and filtered pagination totals MUST cover only matching registrations while whole-raffle counts remain unchanged. Missing, malformed, zero, or negative `page` MUST canonicalize to page 1; over-last to the last page for the selected filter; empty raffles or filters to page 1.
 
 #### Scenario: Canonical page matrix
 
 - GIVEN empty raffles or explicit mixed-status IDs
 - WHEN boundary/malformed/over-last pages are requested
-- THEN identity, rows, ordering, non-overlap, and counts MUST match this requirement without false emptiness
+- THEN identity, rows, ordering, non-overlap, filtered pagination, and whole-raffle counts MUST match this requirement without false emptiness
 
 ### Requirement: Authoritative snapshots and full fallback
 
-HTML, page GET, mutation success, and stale conflict MUST share an authoritative snapshot. Only valid rows, counts, pagination, and actions MAY replace confirmed data. Without JavaScript, pagination and flag/cancel/restore MUST work through links, forms, and reloads.
+HTML, page GET, mutation success, and stale conflict MUST share an authoritative snapshot that includes the selected status filter and additive filter metadata. Selected-filter rows MUST match the filter, filtered pagination totals MUST match the filter's whole-raffle count, and whole-raffle counts MUST remain unchanged. Only valid rows, counts, pagination, filter metadata, and actions MAY replace confirmed data. Without JavaScript, filter links, pagination, and flag/cancel/restore MUST work through links, forms, and reloads, preserving the selected filter through action forms and redirects.
 
 #### Scenario: Snapshot and fallback matrix
 
-- GIVEN confirmed data with/without JavaScript
+- GIVEN confirmed data with/without JavaScript and an optional selected filter
 - WHEN valid or malformed snapshot/action data arrives, or fallback controls are used
 - THEN valid state/navigation MUST commit atomically; invalid data MUST preserve state and expose recovery
+- AND filtered snapshots MUST reject mismatched filter metadata, row statuses, or filtered pagination totals
 
 ### Requirement: Deterministic navigation and accessibility
 
