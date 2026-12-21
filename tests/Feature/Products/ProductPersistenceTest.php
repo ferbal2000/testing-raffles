@@ -20,6 +20,8 @@ it('stores the approved product columns with exact integer cents and no unique n
         'created_at',
         'description',
         'id',
+        'image_mime',
+        'image_path',
         'name',
         'price_cents',
         'updated_at',
@@ -28,7 +30,11 @@ it('stores the approved product columns with exact integer cents and no unique n
         ->and($columns['description']['type_name'])->toBe('text')
         ->and($columns['description']['nullable'])->toBeTrue()
         ->and($columns['price_cents']['type_name'])->toBe('int8')
-        ->and($columns['price_cents']['nullable'])->toBeFalse();
+        ->and($columns['price_cents']['nullable'])->toBeFalse()
+        ->and($columns['image_path']['type_name'])->toBe('varchar')
+        ->and($columns['image_path']['nullable'])->toBeTrue()
+        ->and($columns['image_mime']['type_name'])->toBe('varchar')
+        ->and($columns['image_mime']['nullable'])->toBeTrue();
 
     $uniqueIndexes = collect(Schema::getIndexes('products'))
         ->filter(fn (array $index): bool => $index['unique'])
@@ -36,6 +42,32 @@ it('stores the approved product columns with exact integer cents and no unique n
         ->all();
 
     expect($uniqueIndexes)->not->toContain(['name']);
+});
+
+it('enforces nullable paired image metadata in the database', function () {
+    $base = [
+        'name' => 'Producto',
+        'description' => null,
+        'price_cents' => 100,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ];
+
+    DB::table('products')->insert($base);
+    DB::table('products')->insert(array_merge($base, [
+        'name' => 'Producto con imagen',
+        'image_path' => 'generated-key.png',
+        'image_mime' => 'image/png',
+    ]));
+
+    foreach ([
+        ['image_path' => 'only-path.png', 'image_mime' => null],
+        ['image_path' => null, 'image_mime' => 'image/png'],
+    ] as $invalid) {
+        expectProductSqlState('23514', fn () => DB::table('products')->insert(array_merge($base, $invalid)));
+    }
+
+    expect(DB::table('products')->count())->toBe(2);
 });
 
 it('allows duplicate product names at the database level', function () {

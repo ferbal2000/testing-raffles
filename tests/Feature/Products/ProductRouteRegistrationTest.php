@@ -38,6 +38,7 @@ it('registers product routes in the authenticated admin group after a fresh conf
         'admin.products.store' => ['POST', '/products', ProductController::class.'@store'],
         'admin.products.edit' => ['GET', '/products/{product}/edit', ProductController::class.'@edit'],
         'admin.products.update' => ['PATCH', '/products/{product}', ProductController::class.'@update'],
+        'admin.products.image.show' => ['GET', '/products/{product}/image', ProductController::class.'@image'],
     ];
 
     foreach ($expectedRoutes as $name => [$method, $uri, $action]) {
@@ -53,12 +54,13 @@ it('registers product routes in the authenticated admin group after a fresh conf
 
     $editRoute = productRouteNamed('admin.products.edit');
     $updateRoute = productRouteNamed('admin.products.update');
+    $imageRoute = productRouteNamed('admin.products.image.show');
 
     expect($editRoute?->wheres['product'] ?? null)->toBe('[0-9]+')
-        ->and($updateRoute?->wheres['product'] ?? null)->toBe('[0-9]+');
+        ->and($updateRoute?->wheres['product'] ?? null)->toBe('[0-9]+')
+        ->and($imageRoute?->wheres['product'] ?? null)->toBe('[0-9]+');
 
-    expect(productRouteNamed('admin.products.image.show'))->toBeNull()
-        ->and(productRouteNamed('admin.products.destroy'))->toBeNull();
+    expect(productRouteNamed('admin.products.destroy'))->toBeNull();
 })->with([
     'configured admin host' => ['http://admin.raffles.test', 'admin.raffles.test'],
     'fallback routes' => ['/', null],
@@ -118,6 +120,7 @@ it('keeps every product route behind admin authentication in both route modes', 
         fn () => $this->post("{$requestUrl}/products", ['name' => 'Invitado', 'price' => '10.00']),
         fn () => $this->get("{$requestUrl}/products/999999/edit"),
         fn () => $this->patch("{$requestUrl}/products/999999", ['name' => 'Invitado', 'price' => '10.00']),
+        fn () => $this->get("{$requestUrl}/products/999999/image"),
     ];
 
     foreach ($htmlRequests as $request) {
@@ -136,6 +139,7 @@ it('keeps every product route behind admin authentication in both route modes', 
         fn () => $this->postJson("{$requestUrl}/products", ['name' => 'Invitado', 'price' => '10.00']),
         fn () => $this->getJson("{$requestUrl}/products/999999/edit"),
         fn () => $this->patchJson("{$requestUrl}/products/999999", ['name' => 'Invitado', 'price' => '10.00']),
+        fn () => $this->getJson("{$requestUrl}/products/999999/image"),
     ];
 
     foreach ($jsonRequests as $request) {
@@ -167,6 +171,7 @@ it('does not register public product routes or a product delete route', function
         ->and($productNamedRoutes->map(fn (RoutingRoute $route): string => (string) $route->getName())->sort()->values()->all())->toBe([
             'admin.products.create',
             'admin.products.edit',
+            'admin.products.image.show',
             'admin.products.index',
             'admin.products.store',
             'admin.products.update',

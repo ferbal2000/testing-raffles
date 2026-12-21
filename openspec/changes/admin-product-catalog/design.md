@@ -74,7 +74,7 @@ Register the same product closure in both the configured-admin-host branch and t
 
 ### Private disk and validation
 
-Add a dedicated private filesystem disk (for example `products_private`) rooted under `storage_path('app/private/products')`, with no public URL, no public visibility, and no local serving/temporary-URL exposure. Do not use the `public` disk, do not add or rely on a `storage:link` symlink, and do not use the existing `local` disk with its `serve` option for product images. All retrieval goes through the authenticated controller.
+Add a dedicated private filesystem disk (for example `products_private`) rooted under `storage_path('app/product-images-private')`, outside the baseline `local` and `public` disk roots, with no public URL, no public visibility, and no local serving/temporary-URL exposure. Do not use the `public` disk, do not add or rely on a `storage:link` symlink, and do not use the existing `local` disk with its `serve` option for product images. All retrieval goes through the authenticated controller.
 
 Validate image content server-side with Laravel image/file rules: actual content must be JPG, PNG, or WebP; size must be at most 2 MiB (2048 KiB); width and height must each be at most 4096 pixels. Do not trust client extension, client MIME, or original filename. Reject unsupported types (including SVG/GIF) and oversized/over-dimension files with validation errors before any write.
 

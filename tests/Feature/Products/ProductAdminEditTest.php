@@ -32,6 +32,7 @@ it('shows the product edit form with linked labels, escaped values, and formatte
         ->assertSeeText('Editar producto')
         ->assertSeeText("ID: {$product->id}")
         ->assertSee('action="'.route('admin.products.update', $product).'"', escape: false)
+        ->assertSee('enctype="multipart/form-data"', escape: false)
         ->assertSee('name="_method"', escape: false)
         ->assertSee('value="PATCH"', escape: false)
         ->assertSee('name="_token"', escape: false)
@@ -45,8 +46,12 @@ it('shows the product edit form with linked labels, escaped values, and formatte
         ->assertSee('&lt;script&gt;alert(&quot;edit description&quot;)&lt;/script&gt;', escape: false)
         ->assertSee('value="1234.56"', escape: false)
         ->assertSee('inputmode="decimal"', escape: false)
+        ->assertSee('for="image"', escape: false)
+        ->assertSee('id="image"', escape: false)
+        ->assertSee('name="image"', escape: false)
+        ->assertSee('type="file"', escape: false)
+        ->assertSee('accept="image/jpeg,image/png,image/webp"', escape: false)
         ->assertDontSee('type="number"', escape: false)
-        ->assertDontSee('name="image"', escape: false)
         ->assertDontSee($name, escape: false)
         ->assertDontSee($description, escape: false);
 
@@ -334,24 +339,30 @@ it('ignores unapproved attributes when updating a product', function () {
             'raffle_id' => $raffle->id,
             'stock' => 15,
             'currency' => 'EUR',
+            'image_path' => 'client-supplied.png',
+            'image_mime' => 'image/png',
         ])
         ->assertRedirect(route('admin.products.index'));
 
     $product->refresh();
 
     expect($product->id)->not->toBe(987654)
-        ->and($product->getAttributes())->toHaveKeys(['id', 'name', 'description', 'price_cents', 'created_at', 'updated_at'])
+        ->and($product->getAttributes())->toHaveKeys(['id', 'name', 'description', 'price_cents', 'image_path', 'image_mime', 'created_at', 'updated_at'])
         ->and(array_keys($product->getAttributes()))->toEqualCanonicalizing([
             'id',
             'name',
             'description',
             'price_cents',
+            'image_path',
+            'image_mime',
             'created_at',
             'updated_at',
         ])
         ->and($product->name)->toBe('Actualizado')
         ->and($product->description)->toBe('Descripción actualizada')
         ->and($product->price_cents)->toBe(5000)
+        ->and($product->image_path)->toBeNull()
+        ->and($product->image_mime)->toBeNull()
         ->and($raffle->fresh()->title)->toBe($raffle->title)
         ->and($raffle->fresh()->status->value)->toBe('draft');
 });

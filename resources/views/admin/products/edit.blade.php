@@ -6,7 +6,7 @@
             <p class="text-sm text-slate-500">{{ __('admin-products.edit.identity', ['id' => $product->id]) }}</p>
         </header>
 
-        <form method="POST" action="{{ route('admin.products.update', $product) }}" class="max-w-2xl space-y-6">
+        <form method="POST" action="{{ route('admin.products.update', $product) }}" enctype="multipart/form-data" class="max-w-2xl space-y-6">
             @csrf
             @method('PATCH')
 
@@ -59,6 +59,32 @@
                 <p id="price-help" class="text-sm text-slate-500">{{ __('admin-products.edit.fields.price.help') }}</p>
                 @error('price')
                     <p id="price-error" role="alert" class="text-sm text-red-600">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div class="space-y-2">
+                <label for="image" class="text-sm font-medium text-slate-700">{{ __('admin-products.edit.fields.image.label') }}</label>
+                @if ($product->hasImage())
+                    <div class="space-y-2">
+                        <p class="text-sm font-medium text-slate-600">{{ __('admin-products.edit.image.current') }}</p>
+                        <img
+                            src="{{ route('admin.products.image.show', $product) }}"
+                            alt="{{ __('admin-products.edit.image.alt', ['name' => $product->name]) }}"
+                            class="h-24 w-24 rounded-lg object-cover ring-1 ring-slate-200"
+                        >
+                    </div>
+                @endif
+                <input
+                    id="image"
+                    name="image"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    @error('image') aria-invalid="true" aria-describedby="image-help image-error" @else aria-describedby="image-help" @enderror
+                    class="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-950 shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200"
+                >
+                <p id="image-help" class="text-sm text-slate-500">{{ __('admin-products.edit.fields.image.help') }}</p>
+                @error('image')
+                    <p id="image-error" role="alert" class="text-sm text-red-600">{{ $message }}</p>
                 @enderror
             </div>
 
