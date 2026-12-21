@@ -4,43 +4,110 @@ import RaffleRegistrations from './RaffleRegistrations.vue';
 import { mountRaffleRegistrations } from '../../app.js';
 import { validateSnapshot } from './snapshot.js';
 
-const url = (page = 1) => `${window.location.origin}/raffles/7/registrations${page === 1 ? '' : `?page=${page}`}`;
-const snapshot = (page = 1, canonical = url(page)) => ({
-    version: 1,
-    raffleId: 7,
-    rows: [{
-        id: page,
-        name: `Guest ${page}`,
-        email: `guest${page}@example.com`,
-        status: 'active',
-        statusLabel: 'Activa',
-        createdAt: '2026-07-31 10:00',
-        linkedAccount: false,
-        linkedAccountLabel: 'Sin cuenta vinculada',
-        actions: [{ kind: 'flag', label: 'Marcar', confirm: '¿Marcar?', url: `${url(page)}/1/flag`, method: 'POST' }],
-    }],
-    counts: { active: 3, flagged: 0, cancelled: 0, total: 3 },
-    pagination: {
-        current: page,
-        last: 3,
-        perPage: 25,
-        total: 3,
-        canonicalUrl: canonical,
-        links: [1, 2, 3].map(value => ({ page: value, url: url(value), current: value === page })),
-    },
-    loginUrl: `${window.location.origin}/login`,
-    copy: {
-        paginationLabel: 'Páginas',
-        page: 'Página',
-        navigationError: 'No se pudo cargar la página.',
-        mutationError: 'No se pudo confirmar la acción.',
-        reconciliationError: 'No se pudo recuperar el estado.',
-        retryLabel: 'Reintentar',
-        sessionExpired: 'La sesión venció.',
-        loginLabel: 'Iniciar sesión',
-        summary: { active: 'Activas', flagged: 'Para revisión', cancelled: 'Canceladas', total: 'Total' },
-    },
+const url = (page = 1, status = null) => {
+    const query = new URLSearchParams();
+    if (status) query.set('status', status);
+    if (page !== 1) query.set('page', String(page));
+    const suffix = query.toString();
+    return `${window.location.origin}/raffles/7/registrations${suffix ? `?${suffix}` : ''}`;
+};
+const statusLabels = { active: 'Activa', flagged: 'Para revisión', cancelled: 'Cancelada' };
+const filterLinks = current => [
+    ['all', 'Todas'],
+    ['active', 'Activas'],
+    ['flagged', 'Para revisión'],
+    ['cancelled', 'Canceladas'],
+].map(([value, label]) => ({
+    value,
+    label,
+    url: url(1, value === 'all' ? null : value),
+    current: value === current,
+}));
+const rowFor = (id, status = 'active') => ({
+    id,
+    name: `Guest ${id}`,
+    email: `guest${id}@example.com`,
+    status,
+    statusLabel: statusLabels[status],
+    createdAt: '2026-07-31 10:00',
+    linkedAccount: false,
+    linkedAccountLabel: 'Sin cuenta vinculada',
+    actions: status === 'active'
+        ? [{ kind: 'flag', label: 'Marcar', confirm: '¿Marcar?', url: `${url(id)}/1/flag`, method: 'POST' }]
+        : status === 'flagged'
+            ? [{ kind: 'restore', label: 'Quitar de revisión', confirm: '¿Quitar?', url: `${url(id)}/1/restore`, method: 'POST' }]
+            : [],
 });
+const snapshot = (page = 1, canonical = url(page)) => {
+    const counts = { active: 3, flagged: 0, cancelled: 0, total: 3 };
+    return {
+        version: 1,
+        raffleId: 7,
+        filter: 'all',
+        filters: filterLinks('all'),
+        rows: [rowFor(page)],
+        counts,
+        pagination: {
+            current: page,
+            last: 3,
+            perPage: 25,
+            total: counts.total,
+            canonicalUrl: canonical,
+            links: [1, 2, 3].map(value => ({ page: value, url: url(value), current: value === page })),
+        },
+        loginUrl: `${window.location.origin}/login`,
+        copy: {
+            paginationLabel: 'Páginas',
+            page: 'Página',
+            navigationError: 'No se pudo cargar la página.',
+            mutationError: 'No se pudo confirmar la acción.',
+            reconciliationError: 'No se pudo recuperar el estado.',
+            retryLabel: 'Reintentar',
+            sessionExpired: 'La sesión venció.',
+            loginLabel: 'Iniciar sesión',
+            filterLabel: 'Filtrar por estado',
+            summary: { active: 'Activas', flagged: 'Para revisión', cancelled: 'Canceladas', total: 'Total' },
+        },
+    };
+};
+const filteredSnapshot = (status, { page = 1, counts = { active: 2, flagged: 1, cancelled: 0, total: 3 }, rows = null, last = 1, canonical = null } = {}) => {
+    const total = counts[status];
+    const actualCanonical = canonical ?? url(page, status);
+    const base = snapshot(page, actualCanonical);
+    const snapshotRows = rows ?? [rowFor(page, status)];
+    return {
+        ...base,
+        filter: status,
+        filters: filterLinks(status),
+        rows: snapshotRows,
+        counts,
+        copy: snapshotRows.length === 0
+            ? { ...base.copy, emptyTitle: 'No hay inscripciones con este estado.', emptyDescription: 'Probá con otro estado.' }
+            : base.copy,
+        pagination: {
+            current: page,
+            last,
+            perPage: 25,
+            total,
+            canonicalUrl: actualCanonical,
+            links: [...new Set([1, last])].sort((left, right) => left - right).map(value => ({
+                page: value,
+                url: url(value, status),
+                current: value === page,
+            })),
+        },
+    };
+};
+const emptySnapshot = () => {
+    const base = snapshot(1);
+    return {
+        ...base,
+        rows: [],
+        counts: { active: 0, flagged: 0, cancelled: 0, total: 0 },
+        pagination: { ...base.pagination, last: 1, total: 0, links: [{ page: 1, url: url(1), current: true }] },
+        copy: { ...base.copy, emptyTitle: 'Todavía no hay inscripciones.', emptyDescription: 'Cuando alguien se registre, la lista aparecerá acá.' },
+    };
+};
 const response = (body, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
 const deferred = () => {
     let resolve;
@@ -73,6 +140,23 @@ describe('hydration schema', () => {
             { ...snapshot(), rows: [{ ...snapshot().rows[0], actions: [{ ...snapshot().rows[0].actions[0], kind: 'delete' }] }] },
             { ...snapshot(), pagination: { ...snapshot().pagination, links: [] } },
             { ...snapshot(), copy: { page: 'Página' } },
+        ]) expect(validateSnapshot(malformed, 7)).toBeNull();
+    });
+
+    it('accepts filtered snapshots with filtered totals and rejects inconsistent filters', () => {
+        const filtered = filteredSnapshot('active');
+        expect(validateSnapshot(filtered, 7)).toEqual(filtered);
+        const filteredEmpty = filteredSnapshot('flagged', {
+            counts: { active: 1, flagged: 0, cancelled: 0, total: 1 },
+            rows: [],
+        });
+        expect(validateSnapshot(filteredEmpty, 7)).toEqual(filteredEmpty);
+        for (const malformed of [
+            { ...filtered, filter: 'unknown' },
+            { ...filtered, filters: filtered.filters.map(filter => filter.value === 'active' ? { ...filter, current: false } : filter) },
+            { ...filtered, rows: [{ ...filtered.rows[0], status: 'flagged' }] },
+            { ...filtered, pagination: { ...filtered.pagination, total: 3 } },
+            { ...filteredEmpty, copy: { ...filteredEmpty.copy, emptyTitle: '' } },
         ]) expect(validateSnapshot(malformed, 7)).toBeNull();
     });
 
@@ -176,7 +260,119 @@ describe('navigation state machine', () => {
     });
 });
 
+describe('status filter navigation', () => {
+    it('navigates filter links through the URL and preserves the filter across pagination and history', async () => {
+        const counts = { active: 30, flagged: 1, cancelled: 0, total: 31 };
+        const active = filteredSnapshot('active', { page: 1, counts, last: 2 });
+        const activePageTwo = filteredSnapshot('active', { page: 2, counts, last: 2 });
+        const flagged = filteredSnapshot('flagged', { page: 1, counts, last: 1 });
+        const fetch = vi.fn()
+            .mockResolvedValueOnce(response(active))
+            .mockResolvedValueOnce(response(activePageTwo))
+            .mockResolvedValueOnce(response(flagged));
+        vi.stubGlobal('fetch', fetch);
+        const push = vi.spyOn(history, 'pushState');
+        const wrapper = render();
+
+        await wrapper.get('[data-filter="active"]').trigger('click');
+        await flushPromises();
+        expect(fetch.mock.calls[0][0]).toBe(url(1, 'active'));
+        expect(push).toHaveBeenLastCalledWith({}, '', url(1, 'active'));
+        expect(wrapper.text()).toContain('Página 1 / 2');
+
+        await wrapper.get('[data-page="2"]').trigger('click');
+        await flushPromises();
+        expect(fetch.mock.calls[1][0]).toBe(url(2, 'active'));
+        expect(push).toHaveBeenLastCalledWith({}, '', url(2, 'active'));
+        expect(wrapper.text()).toContain('Guest 2');
+
+        history.replaceState({}, '', url(1, 'flagged'));
+        dispatchEvent(new PopStateEvent('popstate'));
+        await flushPromises();
+        expect(fetch.mock.calls[2][0]).toBe(url(1, 'flagged'));
+        expect(wrapper.text()).toContain('Para revisión');
+        expect(push).toHaveBeenCalledTimes(2);
+    });
+
+    it('renders distinct filtered-zero and truly empty states', () => {
+        const filtered = render(filteredSnapshot('flagged', {
+            counts: { active: 1, flagged: 0, cancelled: 0, total: 1 },
+            rows: [],
+        }));
+        expect(filtered.text()).toContain('No hay inscripciones con este estado.');
+        expect(filtered.text()).not.toContain('Todavía no hay inscripciones.');
+        filtered.unmount();
+        mounted.pop();
+        document.body.innerHTML = '';
+
+        const empty = render(emptySnapshot());
+        expect(empty.text()).toContain('Todavía no hay inscripciones.');
+        expect(empty.text()).not.toContain('No hay inscripciones con este estado.');
+    });
+});
+
 describe('mutation and reconciliation state machine', () => {
+    it('sends the selected filter with status actions and renders filtered consequences', async () => {
+        const initial = filteredSnapshot('active', {
+            counts: { active: 1, flagged: 1, cancelled: 0, total: 2 },
+            rows: [rowFor(1, 'active')],
+        });
+        const after = filteredSnapshot('active', {
+            counts: { active: 0, flagged: 2, cancelled: 0, total: 2 },
+            rows: [],
+        });
+        const fetch = vi.fn().mockResolvedValueOnce(response({ snapshot: after, feedback: 'La inscripción se marcó para revisión.' }));
+        vi.stubGlobal('fetch', fetch);
+        vi.stubGlobal('confirm', vi.fn(() => true));
+        const wrapper = render(initial);
+
+        await wrapper.get('form').trigger('submit');
+        await flushPromises();
+        expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ page: 1, status: 'active' });
+        expect(wrapper.text()).toContain('La inscripción se marcó para revisión.');
+        expect(wrapper.text()).toContain('No hay inscripciones con este estado.');
+        expect(wrapper.text()).not.toContain('Todavía no hay inscripciones.');
+    });
+
+    it.each(['response', 'reconciliation'])('replaces the filtered URL when a mutation clamps the page through %s', async source => {
+        const initial = filteredSnapshot('active', {
+            page: 2, last: 2, counts: { active: 26, flagged: 0, cancelled: 0, total: 26 },
+        });
+        const after = filteredSnapshot('active', {
+            counts: { active: 25, flagged: 1, cancelled: 0, total: 26 },
+        });
+        history.replaceState({ marker: true }, '', url(2, 'active'));
+        const historyLength = history.length;
+        const fetch = vi.fn();
+        if (source === 'reconciliation') {
+            fetch.mockRejectedValueOnce(new TypeError('offline')).mockResolvedValueOnce(response(after));
+        } else {
+            fetch.mockResolvedValueOnce(response({ snapshot: after, feedback: 'La inscripción se marcó para revisión.' }));
+        }
+        vi.stubGlobal('fetch', fetch);
+        vi.stubGlobal('confirm', vi.fn(() => true));
+        const wrapper = render(initial);
+
+        await wrapper.get('form').trigger('submit');
+        await flushPromises();
+        expect(wrapper.text()).toContain('Guest 1');
+        expect(window.location.href).toBe(url(1, 'active'));
+        expect(history.length).toBe(historyLength);
+        expect(history.state).toEqual({ marker: true });
+    });
+
+    it('keeps the unfiltered mutation payload and browser history unchanged', async () => {
+        history.replaceState({}, '', url(2));
+        const fetch = vi.fn().mockResolvedValueOnce(response({ snapshot: snapshot(), feedback: 'La inscripción se marcó para revisión.' }));
+        vi.stubGlobal('fetch', fetch);
+        vi.stubGlobal('confirm', vi.fn(() => true));
+        const wrapper = render(snapshot(2));
+
+        await wrapper.get('form').trigger('submit');
+        await flushPromises();
+        expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ page: 2 });
+        expect(window.location.href).toBe(url(2));
+    });
     it.each([200, 409])('keeps confirmed data while a %i action is pending and commits its authoritative response once', async status => {
         const pending = deferred();
         const fetch = vi.fn().mockReturnValue(pending.promise);

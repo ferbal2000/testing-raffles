@@ -65,6 +65,16 @@ async function consumeDeferred() {
     if (target && target !== currentUrl()) await navigate(target, 'popstate');
 }
 
+function commitMutationSnapshot(next) {
+    const previous = confirmed.value;
+    const shouldReplaceUrl = !deferredUrl && previous.filter !== 'all' && previous.filter === next.filter
+        && next.pagination.current < previous.pagination.current && window.location.href === currentUrl();
+    confirmed.value = next;
+    if (shouldReplaceUrl) {
+        history.replaceState(history.state, '', currentUrl());
+    }
+}
+
 async function reconcile(token) {
     mode.value = 'reconciling';
     try {
@@ -74,7 +84,7 @@ async function reconcile(token) {
         if (!response.ok) throw new Error('Reconciliation failed');
         const next = validateSnapshot(await response.json(), confirmed.value.raffleId);
         if (!next) throw new Error('Invalid snapshot');
-        confirmed.value = next;
+        commitMutationSnapshot(next);
         mode.value = 'idle';
         await consumeDeferred();
     } catch {
@@ -93,7 +103,9 @@ async function mutate(action) {
         const response = await fetch(action.url, {
             method: 'POST',
             headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': props.csrfToken },
-            body: JSON.stringify({ page: confirmed.value.pagination.current }),
+            body: JSON.stringify(confirmed.value.filter === 'all'
+                ? { page: confirmed.value.pagination.current }
+                : { page: confirmed.value.pagination.current, status: confirmed.value.filter }),
         });
         if (!active(token)) return;
         if ([401, 419].includes(response.status)) return expire();
@@ -101,7 +113,7 @@ async function mutate(action) {
         const body = await response.json();
         const next = validateSnapshot(body.snapshot, confirmed.value.raffleId);
         if (!next || typeof body.feedback !== 'string') throw new Error('Invalid mutation');
-        confirmed.value = next;
+        commitMutationSnapshot(next);
         announcement.value = body.feedback;
         mode.value = 'idle';
         await consumeDeferred();
@@ -123,12 +135,19 @@ onBeforeUnmount(() => {
 
 <template>
     <div :aria-busy="mode !== 'idle'">
+        <nav :aria-label="confirmed.copy.filterLabel">
+            <a v-for="filter in confirmed.filters" :key="filter.value" :href="filter.url" :data-filter="filter.value"
+                :aria-current="filter.current ? 'page' : undefined" @click.prevent="navigate(filter.url)">{{ filter.label }}</a>
+        </nav>
         <dl>
             <div v-for="key in ['active', 'flagged', 'cancelled', 'total']" :key="key">
                 <dt>{{ confirmed.copy.summary[key] }}</dt><dd>{{ confirmed.counts[key] }}</dd>
             </div>
         </dl>
-        <p v-if="confirmed.rows.length === 0">0</p>
+        <template v-if="confirmed.rows.length === 0">
+            <p>{{ confirmed.copy.emptyTitle }}</p>
+            <p>{{ confirmed.copy.emptyDescription }}</p>
+        </template>
         <div v-else class="overflow-x-auto">
             <table class="w-full">
                 <tbody>
@@ -138,6 +157,7 @@ onBeforeUnmount(() => {
                         <td>
                             <form v-for="action in row.actions" :key="action.kind" :action="action.url" method="POST" @submit.prevent="mutate(action)">
                                 <input type="hidden" name="_token" :value="csrfToken"><input type="hidden" name="page" :value="confirmed.pagination.current">
+                                <input v-if="confirmed.filter !== 'all'" type="hidden" name="status" :value="confirmed.filter">
                                 <button type="submit" :disabled="mode !== 'idle'">{{ action.label }}</button>
                             </form>
                         </td>
