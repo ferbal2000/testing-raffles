@@ -1,4 +1,4 @@
-<x-layouts.app>
+<x-layouts.admin>
     <section class="w-full min-w-0 self-start space-y-6 rounded-2xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
         <header class="space-y-2">
             <h1 class="text-3xl font-semibold">{{ __('admin-raffles.index.title') }}</h1>
@@ -191,4 +191,4 @@
             </div>
         @endif
     </section>
-</x-layouts.app>
+</x-layouts.admin>

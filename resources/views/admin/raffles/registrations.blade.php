@@ -1,4 +1,4 @@
-<x-layouts.app>
+<x-layouts.admin>
     <section class="w-full min-w-0 self-start space-y-6 rounded-2xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <header class="space-y-2">
@@ -154,4 +154,4 @@
 
         <script id="raffle-registration-snapshot" type="application/json">{!! Illuminate\Support\Js::encode($snapshot) !!}</script>
     </section>
-</x-layouts.app>
+</x-layouts.admin>

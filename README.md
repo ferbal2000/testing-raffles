@@ -29,6 +29,12 @@ Build features with a usable, accessible interface now. A dedicated UX/UI and vi
 
 Design the interaction first when navigation, accessibility, or the order of steps determines how the feature works. Otherwise, keep the current interface usable and defer visual polish, layout, and design-system choices until the dedicated design phase.
 
+## Provisional admin navigation
+
+Authenticated admin screens include fixed upper-right links to **Dashboard**, **Sorteos** and **Productos**, with the current section marked and keyboard-visible focus. Content reserves space below the navigation on narrow screens. Existing dashboard links and page actions remain available; public pages and admin login do not show this navigation.
+
+This navigation is temporary and will change during the dedicated UX/UI stage. There is no independent **Premios** listing yet, so no prize navigation link is included. Product/prize/raffle relationship analysis remains separate.
+
 ## Admin product catalog
 
 The admin site includes a product catalog used to select raffle prizes. Authenticated administrators can list, create, and edit products at `http://admin.raffles.test:8000/products`, and the admin home links to the catalog while keeping the existing raffle link.

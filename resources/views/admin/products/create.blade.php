@@ -1,4 +1,4 @@
-<x-layouts.app>
+<x-layouts.admin>
     <section class="w-full self-start space-y-6 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-8">
         <header class="space-y-2">
             <h1 class="text-3xl font-semibold">{{ __('admin-products.create.title') }}</h1>
@@ -93,4 +93,4 @@
             </div>
         </form>
     </section>
-</x-layouts.app>
+</x-layouts.admin>
