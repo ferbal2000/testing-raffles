@@ -31,14 +31,29 @@ Design the interaction first when navigation, accessibility, or the order of ste
 
 ## Admin product catalog
 
-The admin site includes a product catalog prerequisite for future raffle prizes. Authenticated administrators can list, create, and edit products at `http://admin.raffles.test:8000/products`, and the admin home links to the catalog while keeping the existing raffle link.
+The admin site includes a product catalog used to select raffle prizes. Authenticated administrators can list, create, and edit products at `http://admin.raffles.test:8000/products`, and the admin home links to the catalog while keeping the existing raffle link.
 
 - Products are non-monetary goods with a required name (up to 100 characters; duplicate names are allowed), an optional plain-text description (up to 5000 characters; blank input is stored as absent), and a required positive USD reference price.
 - The reference price uses an unsigned decimal string with a dot separator and at most two decimals. It is stored exactly as an integer amount of USD cents (from `0.01` to `99999999.99` USD) and displayed with two decimal places. It is only a reference value, not a payment or cash prize.
 - Product images are optional and can be added on create or replaced on edit. Accepted content is JPG, PNG, or WebP up to 2 MiB and 4096 × 4096 pixels; validation uses actual file content rather than client filenames or headers.
 - Product images are stored on the dedicated private `products_private` disk under opaque generated keys, outside the baseline local and public storage roots, with no public URL or serving. Only authenticated admins can retrieve an image through the product-identity route on the admin host. Text-only edits preserve the existing image, and there is no image-removal action.
-- Product management exists only for authenticated admins on the admin host. There is no deletion action, no public product catalog or detail page, and no association with raffles, draws, or winners.
-- Product deletion, public exposure, raffle associations, bundles, stock, fulfillment, payments, and currency conversion remain out of scope.
+- Product management exists only for authenticated admins on the admin host. There is no deletion action or public product catalog/detail page. Raffle prize selection happens in the admin raffle form, not the product form.
+- Product deletion, direct public catalog exposure, bundles, stock, fulfillment, payments, and currency conversion remain out of scope.
+
+## Deferred product image refactor
+
+**Planned, not implemented:** allow multiple images per product, with a maximum of **10 images total per product**. This is separate from associating one catalog product as a raffle prize; the current single-image behavior remains unchanged until this refactor is implemented.
+
+Before implementation, define image ordering, cover-image selection, removal and replacement behavior, and how existing single images will be preserved. Preserve the current upload validation and access protections unless a separate change is explicitly approved.
+
+## One product as a raffle prize
+
+- Choose one catalog product in the raffle create/edit form while the raffle is a draft. You may save a draft without a prize or clear its selection. New raffles require a prize before publication; raffles that existed before this feature keep their previous prize-optional lifecycle, even after ordinary edits.
+- Publication freezes the selected product's name, description, USD reference price and optional image in one transaction. Later catalog edits and image replacement do not change the published prize. The same catalog product can be selected for more than one raffle; this does not reserve stock.
+- Published and closed raffle edit pages show the frozen prize and reference price but do not allow changing the prize. Existing title/date editing remains available. A failed publication (including an unreadable image) leaves the raffle in draft without a partial prize.
+- Public published-raffle detail shows only the frozen name, description and optional image, never the price. Draft and closed raffles remain unavailable publicly. The raffle-scoped `GET /raffles/{id}/prize/image` serves only the frozen image with safe MIME, no-sniff and no-store headers; catalog image routes remain admin-only. The equivalent admin-host image route requires admin authentication and also works for closed raffles.
+- Snapshots retain a bounded image copy in the database (~2.8 MiB encoded at the current 2 MiB raw limit), so database and backup sizing must account for one copy per prize. List/detail rendering does not load the image payload. Publication does not open participation, execute a draw or change the single-winner rules.
+- To verify locally after separately authorized activation: create a draft without a prize and confirm publication is rejected; select a product and publish; edit the catalog product and replace its image; confirm the raffle keeps its original prize in admin/public detail. Do not apply the feature migration to existing local or remote data without reviewing and authorizing that operation separately.
 
 ## Identity boundary
 

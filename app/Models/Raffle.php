@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Actions\PublishRaffle;
 use App\Enums\RaffleStatus;
 use App\Exceptions\InvalidRaffleTransition;
 use Carbon\CarbonImmutable;
@@ -18,6 +19,7 @@ use LogicException;
 
 #[Fillable([
     'title',
+    'prize_product_id',
     'status',
     'starts_at',
     'ends_at',
@@ -40,6 +42,8 @@ class Raffle extends Model
     {
         return [
             'status' => RaffleStatus::class,
+            'prize_required' => 'boolean',
+            'prize_product_id' => 'integer',
             'starts_at' => 'immutable_datetime',
             'ends_at' => 'immutable_datetime',
             'participation_opened_at' => 'immutable_datetime',
@@ -55,6 +59,19 @@ class Raffle extends Model
     public function registrations(): HasMany
     {
         return $this->hasMany(RaffleRegistration::class);
+    }
+
+    public function prizeProduct(): BelongsTo
+    {
+        return $this->belongsTo(Product::class, 'prize_product_id');
+    }
+
+    public function prize(): HasOne
+    {
+        // The potentially large encoded image is loaded only by the image endpoint.
+        return $this->hasOne(RafflePrize::class)->select([
+            'raffle_id', 'product_id', 'name', 'description', 'price_cents', 'image_mime', 'created_at',
+        ]);
     }
 
     public function draw(): HasOne
@@ -73,11 +90,7 @@ class Raffle extends Model
     {
         $this->ensureIsPersisted();
 
-        if (! $this->canPublish()) {
-            throw InvalidRaffleTransition::from($this->status->value, RaffleStatus::Published->value);
-        }
-
-        $this->forceFill(['status' => RaffleStatus::Published])->save();
+        app(PublishRaffle::class)->execute($this);
     }
 
     public function canPublish(): bool

@@ -21,6 +21,9 @@ class RaffleFactory extends Factory
     {
         return [
             'title' => fake()->text(100),
+            // Existing lifecycle fixtures represent pre-feature, prize-optional raffles.
+            // New-prize rules are exercised through HTTP creation and database defaults.
+            'prize_required' => false,
             'status' => RaffleStatus::Draft,
             'starts_at' => null,
             'ends_at' => null,

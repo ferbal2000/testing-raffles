@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Public\RaffleController;
+use App\Http\Controllers\RafflePrizeImageController;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,6 +30,8 @@ if (is_string($publicHost) && $publicHost !== '') {
         Route::get('/raffles/{raffle}', [RaffleController::class, 'show'])
             ->whereNumber('raffle')
             ->name('public.raffles.show');
+        Route::get('/raffles/{raffle}/prize/image', [RafflePrizeImageController::class, 'show'])
+            ->whereNumber('raffle')->name('public.raffles.prize.image');
         Route::post('/raffles/{raffle}/participation', [RaffleController::class, 'storeParticipation'])
             ->whereNumber('raffle')
             ->name('public.raffles.participation.store');
@@ -52,6 +55,8 @@ if (is_string($publicHost) && $publicHost !== '') {
     Route::get('/raffles/{raffle}', [RaffleController::class, 'show'])
         ->whereNumber('raffle')
         ->name('public.raffles.show');
+    Route::get('/raffles/{raffle}/prize/image', [RafflePrizeImageController::class, 'show'])
+        ->whereNumber('raffle')->name('public.raffles.prize.image');
     Route::post('/raffles/{raffle}/participation', [RaffleController::class, 'storeParticipation'])
         ->whereNumber('raffle')
         ->name('public.raffles.participation.store');

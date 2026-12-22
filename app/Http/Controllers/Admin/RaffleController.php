@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\RaffleRegistrationStatus;
+use App\Exceptions\InvalidRafflePrize;
 use App\Exceptions\InvalidRaffleRegistrationTransition;
 use App\Exceptions\InvalidRaffleTransition;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Admin\RaffleRegistrationSnapshot;
 use App\Models\Admin;
+use App\Models\Product;
 use App\Models\Raffle;
 use App\Models\RaffleRegistration;
 use Carbon\CarbonImmutable;
@@ -15,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 final class RaffleController extends Controller
@@ -32,13 +35,14 @@ final class RaffleController extends Controller
 
     public function create(): View
     {
-        return view('admin.raffles.create');
+        return view('admin.raffles.create', ['products' => Product::query()->orderBy('name')->orderBy('id')->get()]);
     }
 
     public function edit(Raffle $raffle): View
     {
         return view('admin.raffles.edit', [
             'raffle' => $raffle,
+            'products' => $raffle->canPublish() ? Product::query()->orderBy('name')->orderBy('id')->get() : collect(),
         ]);
     }
 
@@ -82,7 +86,10 @@ final class RaffleController extends Controller
             'ends_at' => ['nullable', 'date_format:Y-m-d\TH:i'],
         ]);
 
+        $prize = $this->validatedPrizeSelection($request);
+
         Raffle::query()->create([
+            'prize_product_id' => $prize['prize_product_id'] ?? null,
             'title' => $validated['title'],
             'starts_at' => $validated['starts_at'] ?? null,
             'ends_at' => $validated['ends_at'] ?? null,
@@ -103,11 +110,21 @@ final class RaffleController extends Controller
             'ends_at' => ['nullable', 'date_format:Y-m-d\TH:i'],
         ]);
 
-        $raffle->update([
-            'title' => $validated['title'],
-            'starts_at' => $validated['starts_at'] ?? null,
-            'ends_at' => $validated['ends_at'] ?? null,
-        ]);
+        $prize = $this->validatedPrizeSelection($request);
+
+        DB::transaction(function () use ($raffle, $validated, $prize, $request): void {
+            $locked = Raffle::query()->lockForUpdate()->findOrFail($raffle->getKey());
+
+            if ($request->exists('prize_product_id') && ! $locked->canPublish()) {
+                throw ValidationException::withMessages(['prize_product_id' => __('raffle-prizes.locked')]);
+            }
+
+            $locked->update(array_merge([
+                'title' => $validated['title'],
+                'starts_at' => $validated['starts_at'] ?? null,
+                'ends_at' => $validated['ends_at'] ?? null,
+            ], $prize));
+        });
 
         return redirect()
             ->route('admin.raffles.index')
@@ -135,6 +152,21 @@ final class RaffleController extends Controller
             ->with('admin.raffles.participation_open_success', trans('admin-raffles.index.flash.participation_open_success'));
     }
 
+    /** @return array{prize_product_id?: ?int} */
+    private function validatedPrizeSelection(Request $request): array
+    {
+        $data = $request->validate([
+            'prize_product_id' => ['sometimes', 'nullable', 'integer', 'exists:products,id'],
+        ], [
+            'prize_product_id.integer' => __('raffle-prizes.invalid'),
+            'prize_product_id.exists' => __('raffle-prizes.invalid'),
+        ]);
+
+        return array_key_exists('prize_product_id', $data)
+            ? ['prize_product_id' => $data['prize_product_id'] === null ? null : (int) $data['prize_product_id']]
+            : [];
+    }
+
     public function publish(Raffle $raffle): RedirectResponse
     {
         try {
@@ -145,7 +177,7 @@ final class RaffleController extends Controller
 
                 $lockedRaffle->publish();
             });
-        } catch (InvalidRaffleTransition $exception) {
+        } catch (InvalidRaffleTransition|InvalidRafflePrize $exception) {
             return redirect()
                 ->route('admin.raffles.index')
                 ->withErrors(['publish' => $exception->getMessage()]);

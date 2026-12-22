@@ -8,9 +8,7 @@ Define the admin-only action that publishes draft raffles through the existing r
 
 ### Requirement: Admins publish draft raffles only
 
-The system MUST expose an admin-only publish action for persisted draft raffles. Within one transaction, the action MUST re-fetch the targeted raffle, acquire `lockForUpdate()`, and revalidate the fresh committed lifecycle state before reusing the existing domain publish transition. It MUST NOT add publication-blocking validations beyond current domain behavior. A non-draft committed state MUST produce the existing invalid-publish feedback, no publish-success flash, and no business-data mutation.
-
-(Previously: publication trusted the route-bound model state and did not require locked revalidation of committed state.)
+The system MUST restrict publication to admins and revalidate the fresh raffle under a row lock inside one transaction. New raffles MUST have a selected product, frozen atomically before publication as defined by raffle-product-prize. Pre-feature raffles MUST remain prize-optional. Non-draft submissions MUST retain existing rejection feedback without mutation or success feedback.
 
 #### Scenario: Admin publishes a draft raffle
 
