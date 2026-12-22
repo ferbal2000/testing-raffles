@@ -27,6 +27,8 @@
                 @enderror
             </div>
 
+            @include('admin.raffles._prize')
+
             <div class="grid gap-4 md:grid-cols-2">
                 <div class="space-y-2">
                     <label for="starts_at" class="text-sm font-medium text-slate-700">{{ __('admin-raffles.edit.fields.starts_at.label') }}</label>

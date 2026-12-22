@@ -20,19 +20,7 @@ beforeEach(function () {
     $this->withServerVariables(['HTTP_HOST' => adminRaffleHost()]);
 });
 
-function createPrizeRaffle(array $attributes = []): Raffle
-{
-    test()->post(adminRaffleUrl('/raffles'), array_merge(['title' => 'Prize raffle'], $attributes))
-        ->assertRedirect(route('admin.raffles.index'))
-        ->assertSessionHasNoErrors();
-
-    return Raffle::query()->latest('id')->firstOrFail();
-}
-
-function publishPrizeRaffle(Raffle $raffle): Illuminate\Testing\TestResponse
-{
-    return test()->post(adminRaffleUrl("/raffles/{$raffle->id}/publish"));
-}
+require_once __DIR__.'/RafflePrizeTestSupport.php';
 
 it('allows a new draft without prize but rejects its publication without changing it', function () {
     $raffle = createPrizeRaffle(['prize_required' => false, 'status' => 'published']);
@@ -199,6 +187,30 @@ it('preserves pre-migration rows and applies the required default only to future
     publishPrizeRaffle($new)->assertSessionHasErrors('publish');
     expect($new->fresh()->prize_required)->toBeTrue();
     $this->assertDatabaseCount('raffle_prizes', 0);
+});
+
+it('rejects a stale draft-bound prize edit after publication without changing any fields', function () {
+    $product = Product::factory()->create();
+    $stale = createPrizeRaffle(['prize_product_id' => $product->id]);
+    publishPrizeRaffle($stale)->assertSessionHasNoErrors();
+    $before = $stale->fresh()->getRawOriginal();
+    $stale->status = RaffleStatus::Draft;
+    Illuminate\Support\Facades\Route::bind('raffle', fn () => $stale);
+    $this->patch(adminRaffleUrl("/raffles/{$stale->id}"), ['title' => 'Rejected stale edit', 'prize_product_id' => ''])
+        ->assertSessionHasErrors('prize_product_id');
+    expect($stale->fresh()->getRawOriginal())->toBe($before);
+    $this->assertDatabaseCount('raffle_prizes', 1);
+});
+
+it('allows one product to be independently frozen by more than one raffle', function () {
+    $product = Product::factory()->create();
+    $first = createPrizeRaffle(['prize_product_id' => $product->id]);
+    $second = createPrizeRaffle(['prize_product_id' => $product->id]);
+    publishPrizeRaffle($first)->assertSessionHasNoErrors();
+    publishPrizeRaffle($second)->assertSessionHasNoErrors();
+    $this->assertDatabaseCount('raffle_prizes', 2);
+    expect($first->fresh()->status)->toBe(RaffleStatus::Published)
+        ->and($second->fresh()->status)->toBe(RaffleStatus::Published);
 });
 
 it('does not let guests assign or publish a prize', function () {

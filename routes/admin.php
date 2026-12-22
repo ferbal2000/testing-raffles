@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\RaffleController;
 use App\Http\Controllers\Admin\RaffleDrawController;
+use App\Http\Controllers\RafflePrizeImageController;
 use App\Models\Admin;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,6 +30,7 @@ $adminBoundaryProbePayload = function (Request $request): array {
 $registerAuthenticatedRaffleRoutes = function (): void {
     Route::get('/raffles', [RaffleController::class, 'index'])->name('admin.raffles.index');
     Route::get('/raffles/create', [RaffleController::class, 'create'])->name('admin.raffles.create');
+    Route::get('/raffles/{raffle}/prize/image', [RafflePrizeImageController::class, 'admin'])->whereNumber('raffle')->name('admin.raffles.prize.image');
     Route::get('/raffles/{raffle}/edit', [RaffleController::class, 'edit'])->name('admin.raffles.edit');
     Route::get('/raffles/{raffle}/registrations', [RaffleController::class, 'registrations'])->whereNumber('raffle')->name('admin.raffles.registrations.index');
     Route::get('/raffles/{raffle}/draw', [RaffleDrawController::class, 'show'])->whereNumber('raffle')->name('admin.raffles.draw.show');

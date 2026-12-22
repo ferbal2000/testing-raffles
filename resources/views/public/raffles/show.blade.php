@@ -52,6 +52,7 @@
             </div>
         </dl>
 
+@include('public.raffles._prize')
         @if ($raffle->canAcceptParticipants())
             <section class="space-y-4 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
                 <div class="space-y-1">
