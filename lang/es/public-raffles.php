@@ -5,6 +5,7 @@ return [
     'identity' => 'ID del sorteo: :id',
     'status_label' => 'Estado',
     'availability_label' => 'Disponibilidad',
+    'availability_date_note' => 'Las fechas informadas no abren ni cierran las inscripciones automáticamente.',
     'starts_at_label' => 'Inicio informado',
     'ends_at_label' => 'Cierre informado',
     'empty_date' => 'Sin fecha informada',

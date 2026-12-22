@@ -52,6 +52,8 @@
             </div>
         </dl>
 
+        <p class="text-sm text-slate-500">{{ __('public-raffles.availability_date_note') }}</p>
+
 @include('public.raffles._prize')
         @if ($raffle->canAcceptParticipants())
             <section class="space-y-4 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">

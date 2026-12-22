@@ -123,3 +123,22 @@ The system MUST keep direct numeric detail access as the public raffle detail co
 - WHEN the request is evaluated
 - THEN this slice does not define a matching public raffle detail route
 - AND a path like `/raffles/not-a-number` returns `404`
+
+### Requirement: Informational dates do not control availability
+
+The public detail page MUST show the exact note `Las fechas informadas no abren ni cierran las inscripciones automáticamente.` near its date metadata, including when no dates are informed. Populated dates MUST remain informational metadata and MUST NOT alter the availability label, form visibility, lifecycle messaging, or participation behavior.
+
+#### Scenario: Note appears with informed dates
+
+- GIVEN a published raffle has future or past informed dates
+- WHEN the public detail page is rendered
+- THEN the date metadata is displayed
+- AND the informational date note is displayed near that metadata
+- AND the availability state and form visibility remain determined only by the model predicates
+
+#### Scenario: Note appears when dates are absent
+
+- GIVEN a published raffle has no informed dates
+- WHEN the public detail page is rendered
+- THEN the empty-date metadata and informational date note are both displayed
+- AND the availability state remains unchanged
