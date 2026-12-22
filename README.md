@@ -61,6 +61,21 @@ Before implementation, define image ordering, cover-image selection, removal and
 - Snapshots retain a bounded image copy in the database (~2.8 MiB encoded at the current 2 MiB raw limit), so database and backup sizing must account for one copy per prize. List/detail rendering does not load the image payload. Publication does not open participation, execute a draw or change the single-winner rules.
 - To verify locally after separately authorized activation: create a draft without a prize and confirm publication is rejected; select a product and publish; edit the catalog product and replace its image; confirm the raffle keeps its original prize in admin/public detail. Do not apply the feature migration to existing local or remote data without reviewing and authorizing that operation separately.
 
+## Public raffle availability and participation
+
+- The public catalog card and detail page distinguish three participation-availability states from the existing raffle predicates: `Las inscripciones todavía no abrieron` when registrations are not open yet, `Las inscripciones están abiertas` when the raffle can accept participants, and `Las inscripciones están cerradas` otherwise.
+- The public detail page shows `Las fechas informadas no abren ni cierran las inscripciones automáticamente.` near the date metadata, including when no dates are informed. Informed dates remain informational only and do not change availability, form visibility, or registration behavior.
+- The guest participation form is offered only while the raffle can accept participants. Existing public visibility, direct POST validation, duplicate-email handling, session feedback, registration storage, and closed-state rejection behavior remain unchanged.
+- The public detail page displays the persisted registration count only while participation is open. The count is shown as stored registrations; it is not an eligibility, capacity, odds, or guaranteed-benefit statement.
+
+**Planned, not implemented:**
+
+- Define and design participation conditions, how participant email is used (such as confirmation or communications), and any next steps after registration before adding automatic behavior.
+- Design persistent registration confirmation and the handling of duplicate submissions or ambiguous registration statuses (active, cancelled, flagged), including privacy and verification questions. Do not expose registration status by submitted email.
+- Clarify public registration-count semantics, including whether the displayed count should include all stored registrations or only active ones, without presenting the count as eligibility.
+- Clarify administrator workflow copy and controls distinguishing publishing a raffle from opening or closing its participation.
+- Next analysis priority: the user panel, login, signup, participation in a raffle, and communications. These are future work and are not implemented in this slice.
+
 ## Identity boundary
 
 - `app/Models/User.php` and the `users` table currently represent PUBLIC website users only.

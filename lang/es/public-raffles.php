@@ -5,13 +5,13 @@ return [
     'identity' => 'ID del sorteo: :id',
     'status_label' => 'Estado',
     'availability_label' => 'Disponibilidad',
+    'availability_date_note' => 'Las fechas informadas no abren ni cierran las inscripciones automáticamente.',
     'starts_at_label' => 'Inicio informado',
     'ends_at_label' => 'Cierre informado',
     'empty_date' => 'Sin fecha informada',
     'participation' => [
         'title' => 'Completá tus datos para participar',
         'description' => 'Dejanos tu nombre y tu correo para registrarte en este sorteo.',
-        'closed' => 'La inscripción está cerrada por ahora.',
         'name_label' => 'Nombre',
         'email_label' => 'Correo electrónico',
         'submit' => 'Quiero participar',
@@ -26,7 +26,8 @@ return [
         'unknown' => 'Estado no disponible',
     ],
     'availability' => [
-        'open' => 'Participación disponible',
-        'closed' => 'Participación no disponible',
+        'open' => 'Las inscripciones están abiertas',
+        'not_open' => 'Las inscripciones todavía no abrieron',
+        'closed' => 'Las inscripciones están cerradas',
     ],
 ];

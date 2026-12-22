@@ -17,6 +17,14 @@ function publicRaffleUrl(string $path = ''): string
     return rtrim((string) config('app.public_url'), '/').$path;
 }
 
+function publicRaffleDetailXpath(string $html): DOMXPath
+{
+    $document = new DOMDocument;
+    $document->loadHTML('<?xml encoding="UTF-8">'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+
+    return new DOMXPath($document);
+}
+
 beforeEach(function () {
     app()->setLocale('es');
 });
@@ -99,7 +107,9 @@ it('shows the guest participation form only while participation is open', functi
     $this->withServerVariables(['HTTP_HOST' => publicRaffleHost()])
         ->get(publicRaffleUrl("/raffles/{$openRaffle->id}"))
         ->assertOk()
-        ->assertSeeText('Participación disponible')
+        ->assertSeeText('Las inscripciones están abiertas')
+        ->assertDontSeeText('Las inscripciones todavía no abrieron')
+        ->assertDontSeeText('Las inscripciones están cerradas')
         ->assertSeeText('Completá tus datos para participar')
         ->assertSeeText('Nombre')
         ->assertSeeText('Correo electrónico')
@@ -114,13 +124,66 @@ it('shows the guest participation form only while participation is open', functi
     $this->withServerVariables(['HTTP_HOST' => publicRaffleHost()])
         ->get(publicRaffleUrl("/raffles/{$closedParticipationRaffle->id}"))
         ->assertOk()
-        ->assertSeeText('Participación no disponible')
-        ->assertSeeText('La inscripción está cerrada por ahora.')
+        ->assertSeeText('Las inscripciones están cerradas')
+        ->assertDontSeeText('Las inscripciones están abiertas')
+        ->assertDontSeeText('Las inscripciones todavía no abrieron')
+        ->assertDontSeeText('La inscripción está cerrada por ahora.')
         ->assertDontSee('name="name"', false)
         ->assertDontSee('name="email"', false)
         ->assertDontSeeText('Quiero participar')
         ->assertDontSeeText('Comprar ticket');
 });
+
+it('renders distinct availability copy and form visibility for each participation state', function (string $state, string $title, string $expected, bool $showsForm) {
+    $factory = Raffle::factory()->published();
+
+    $factory = match ($state) {
+        'open' => $factory->openedForParticipation(CarbonImmutable::parse('2026-07-01 09:00:00')),
+        'closed' => $factory->participationClosed(
+            CarbonImmutable::parse('2026-07-01 09:00:00'),
+            CarbonImmutable::parse('2026-07-03 21:00:00'),
+        ),
+        default => $factory,
+    };
+
+    $raffle = $factory->create(['title' => $title]);
+    $allCopy = [
+        'Las inscripciones están abiertas',
+        'Las inscripciones todavía no abrieron',
+        'Las inscripciones están cerradas',
+    ];
+
+    $response = $this->withServerVariables(['HTTP_HOST' => publicRaffleHost()])
+        ->get(publicRaffleUrl("/raffles/{$raffle->id}"))
+        ->assertOk()
+        ->assertSeeText($expected);
+
+    foreach (array_diff($allCopy, [$expected]) as $forbiddenCopy) {
+        $response->assertDontSeeText($forbiddenCopy);
+    }
+
+    $xpath = publicRaffleDetailXpath($response->getContent());
+    $availability = $xpath->evaluate('string(//dl/div[dt[normalize-space(.)="Disponibilidad"]]/dd)');
+    $unavailablePanel = $xpath->query('//section/p[normalize-space(.)="'.$expected.'"]');
+
+    expect(trim($availability))->toBe($expected);
+
+    if ($showsForm) {
+        $response->assertSee('name="name"', false)
+            ->assertSee('name="email"', false)
+            ->assertSeeText('Quiero participar');
+        expect($unavailablePanel)->toHaveCount(0);
+    } else {
+        $response->assertDontSee('name="name"', false)
+            ->assertDontSee('name="email"', false)
+            ->assertDontSeeText('Quiero participar');
+        expect($unavailablePanel)->toHaveCount(1);
+    }
+})->with([
+    'not open' => ['not_open', 'Sorteo por abrir', 'Las inscripciones todavía no abrieron', false],
+    'open' => ['open', 'Sorteo abierto', 'Las inscripciones están abiertas', true],
+    'closed' => ['closed', 'Sorteo cerrado', 'Las inscripciones están cerradas', false],
+]);
 
 it('shows friendly registration count copy only while participation is open', function () {
     $openRaffleWithRegistrations = Raffle::factory()
@@ -175,29 +238,49 @@ it('shows friendly registration count copy only while participation is open', fu
         ->assertDontSeeText('Todavía no hay personas registradas en este sorteo.');
 });
 
-it('treats starts and ends dates as informational metadata only', function () {
-    $upcomingRaffle = Raffle::factory()
+it('treats dates as informational metadata and shows the date note for future, past, and absent dates', function () {
+    $note = 'Las fechas informadas no abren ni cierran las inscripciones automáticamente.';
+    $futureRaffle = Raffle::factory()
         ->published()
-        ->scheduled(CarbonImmutable::parse('2026-08-10 10:00:00'), CarbonImmutable::parse('2026-08-20 18:00:00'))
+        ->scheduled(CarbonImmutable::parse('2099-08-10 10:00:00'), CarbonImmutable::parse('2099-08-20 18:00:00'))
         ->create();
 
-    $endedWindowRaffle = Raffle::factory()
+    $pastRaffle = Raffle::factory()
         ->published()
         ->openedForParticipation(CarbonImmutable::parse('2026-07-01 09:00:00'))
-        ->scheduled(CarbonImmutable::parse('2026-06-01 10:00:00'), CarbonImmutable::parse('2026-06-05 18:00:00'))
+        ->scheduled(CarbonImmutable::parse('2000-06-01 10:00:00'), CarbonImmutable::parse('2000-06-05 18:00:00'))
         ->create();
 
-    $this->withServerVariables(['HTTP_HOST' => publicRaffleHost()])
-        ->get(publicRaffleUrl("/raffles/{$upcomingRaffle->id}"))
-        ->assertOk()
-        ->assertSeeText('Participación no disponible')
-        ->assertSeeText('10/08/2026 10:00')
-        ->assertSeeText('20/08/2026 18:00');
+    $absentDatesRaffle = Raffle::factory()->published()->create();
 
-    $this->withServerVariables(['HTTP_HOST' => publicRaffleHost()])
-        ->get(publicRaffleUrl("/raffles/{$endedWindowRaffle->id}"))
-        ->assertOk()
-        ->assertSeeText('Participación disponible')
-        ->assertSeeText('01/06/2026 10:00')
-        ->assertSeeText('05/06/2026 18:00');
+    $responses = [
+        'future' => $this->withServerVariables(['HTTP_HOST' => publicRaffleHost()])
+            ->get(publicRaffleUrl("/raffles/{$futureRaffle->id}"))
+            ->assertOk()
+            ->assertSeeText('Las inscripciones todavía no abrieron')
+            ->assertSeeText('10/08/2099 10:00')
+            ->assertSeeText('20/08/2099 18:00')
+            ->assertDontSee('name="name"', false),
+        'past' => $this->withServerVariables(['HTTP_HOST' => publicRaffleHost()])
+            ->get(publicRaffleUrl("/raffles/{$pastRaffle->id}"))
+            ->assertOk()
+            ->assertSeeText('Las inscripciones están abiertas')
+            ->assertSeeText('01/06/2000 10:00')
+            ->assertSeeText('05/06/2000 18:00')
+            ->assertSee('name="name"', false),
+        'absent' => $this->withServerVariables(['HTTP_HOST' => publicRaffleHost()])
+            ->get(publicRaffleUrl("/raffles/{$absentDatesRaffle->id}"))
+            ->assertOk()
+            ->assertSeeText('Las inscripciones todavía no abrieron')
+            ->assertSeeText('Sin fecha informada')
+            ->assertDontSee('name="name"', false),
+    ];
+
+    foreach ($responses as $label => $response) {
+        $response->assertSeeText($note);
+        $xpath = publicRaffleDetailXpath($response->getContent());
+        $noteAfterDates = $xpath->query('//dl/following-sibling::p[1][normalize-space(.)="'.$note.'"]');
+
+        expect($noteAfterDates)->toHaveCount(1, "Date note missing near metadata for {$label} dates");
+    }
 });
