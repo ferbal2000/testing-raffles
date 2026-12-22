@@ -4,8 +4,6 @@
 
 The system MUST restrict publication to admins and revalidate the fresh raffle under a row lock inside one transaction. New raffles MUST have a selected product, frozen atomically before publication as defined by raffle-product-prize. Pre-feature raffles MUST remain prize-optional. Non-draft submissions MUST retain existing rejection feedback without mutation or success feedback.
 
-(Previously: publication trusted the route-bound model state and did not require locked revalidation of committed state.)
-
 #### Scenario: Admin publishes a draft raffle
 
 - GIVEN an authenticated admin and a raffle whose committed status is `draft`

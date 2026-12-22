@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define the administrative product catalog prerequisite from approved issue #120: authenticated administrators list, create, and edit non-monetary products with a name, optional plain-text description, optional uploaded image, and a required positive USD reference price. Products are not linked to raffles, draws, winners, or a public catalog in this change.
+Define the administrative product catalog prerequisite from approved issue #120: authenticated administrators list, create, and edit non-monetary products with a name, optional plain-text description, optional uploaded image, and a required positive USD reference price. Catalog management remains admin-only; the separate raffle-product-prize capability selects and freezes products without exposing a public product catalog or changing draw/winner rules.
 
 ## Requirements
 
@@ -253,21 +253,21 @@ The admin product catalog MUST use server-rendered Blade views following the exi
 
 ### Requirement: Deferred product scope and unchanged boundaries
 
-This change MUST NOT add product deletion, public product routes, raffle associations, prize bundles or sets, stock, fulfillment, payments, checkout, cash redemption, or currency conversion. It MUST NOT change raffle lifecycle, registration, draw, or winner behavior, or the existing admin/public host, guard, session, or route boundaries. Existing admin raffle routes and public routes MUST remain registered and behave as before after product routes are added to shared admin route registration.
+Product management MUST NOT add deletion, direct public catalog routes, bundles, stock, fulfillment, payments, checkout, cash redemption or currency conversion. Catalog writes MUST NOT modify existing raffle prizes, registrations, draws or winners. The separate raffle-product-prize capability MAY copy product data and an optional image into a frozen published prize without exposing private catalog access. Existing host, guard, session and route boundaries MUST remain protected.
 
 #### Scenario: Public product exposure is not introduced
 
 - GIVEN the public host or a public identity
 - WHEN the system is inspected after this change
 - THEN no public product catalog, detail, or image route exists
-- AND no product data is exposed publicly
+- AND only explicitly published frozen raffle prize data may be displayed outside administration
 
 #### Scenario: Raffle and winner behavior remains unchanged
 
 - GIVEN persisted raffles, registrations, or draw results exist
 - WHEN an admin lists, creates, or edits products
 - THEN raffle lifecycle, registration, draw, and winner data and behavior remain unchanged
-- AND no raffle-product association is created
+- AND product form submissions do not create or modify raffle-product associations
 
 #### Scenario: Existing admin routes remain intact after shared registration changes
 

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Allow authenticated admins to edit persisted raffle availability fields without adding lifecycle restrictions or broader CRUD behavior.
+Allow authenticated admins to edit raffle titles and availability in every lifecycle state, select a product prize while in draft, and inspect the frozen prize after publication.
 
 ## Requirements
 
@@ -43,7 +43,7 @@ The system MUST accept optional nullable `starts_at` and `ends_at` `datetime-loc
 
 ### Requirement: Successful update persists title and availability
 
-The system MUST expose `PATCH /raffles/{raffle}` for authenticated admins. It MUST allow updates to only the title, `starts_at`, and `ends_at` for raffles in `draft`, `published`, or `closed`. It MUST remove surrounding title whitespace before validation and persistence, reject a missing or normalized blank title, reject a title longer than 100 characters, and allow duplicate titles. Invalid input MUST return to the edit form with errors and old input without changing any raffle field. Success MUST redirect to `admin.raffles.index`. Future status-based immutability MUST be introduced by a separate spec change. This slice MUST NOT add date ordering, status transitions, lifecycle actions, audit, roles, participants, draws, winners, or schema changes.
+The system MUST allow authenticated admins to PATCH title and nullable availability in every status, plus prize selection only in drafts. It MUST preserve existing title normalization and validation. Invalid input MUST return errors and old input without changing any field. Success MUST redirect to `admin.raffles.index`. Omitted prize input MUST preserve the selection and existing title/date-only behavior.
 
 (Previously: successful update persisted only `starts_at` and `ends_at`.)
 
