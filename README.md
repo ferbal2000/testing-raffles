@@ -40,6 +40,12 @@ The admin site includes a product catalog prerequisite for future raffle prizes.
 - Product management exists only for authenticated admins on the admin host. There is no deletion action, no public product catalog or detail page, and no association with raffles, draws, or winners.
 - Product deletion, public exposure, raffle associations, bundles, stock, fulfillment, payments, and currency conversion remain out of scope.
 
+## Deferred product image refactor
+
+**Planned, not implemented:** allow multiple images per product, with a maximum of **10 images total per product**. This is separate from associating one catalog product as a raffle prize; the current single-image behavior remains unchanged until this refactor is implemented.
+
+Before implementation, define image ordering, cover-image selection, removal and replacement behavior, and how existing single images will be preserved. Preserve the current upload validation and access protections unless a separate change is explicitly approved.
+
 ## Identity boundary
 
 - `app/Models/User.php` and the `users` table currently represent PUBLIC website users only.
