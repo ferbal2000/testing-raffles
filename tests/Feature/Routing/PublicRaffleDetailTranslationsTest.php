@@ -28,7 +28,7 @@ it('renders the public raffle detail copy from translation keys without raw enum
         'public-raffles.status_label' => 'Estado traducido',
         'public-raffles.status.published' => 'Sorteo publicado para el público',
         'public-raffles.availability_label' => 'Disponibilidad traducida',
-        'public-raffles.availability.closed' => 'Participación cerrada por traducción',
+        'public-raffles.availability.not_open' => 'Inscripciones próximas por traducción',
     ], 'es');
 
     $this->withServerVariables(['HTTP_HOST' => publicDetailTranslationHost()])
@@ -38,6 +38,6 @@ it('renders the public raffle detail copy from translation keys without raw enum
         ->assertSeeText('Estado traducido')
         ->assertSeeText('Sorteo publicado para el público')
         ->assertSeeText('Disponibilidad traducida')
-        ->assertSeeText('Participación cerrada por traducción')
+        ->assertSeeText('Inscripciones próximas por traducción')
         ->assertDontSeeText('published');
 });

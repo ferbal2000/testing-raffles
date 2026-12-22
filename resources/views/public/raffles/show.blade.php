@@ -110,7 +110,7 @@
             </section>
         @else
             <section class="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-600">
-                <p class="font-medium text-slate-950">{{ __('public-raffles.participation.closed') }}</p>
+                <p class="font-medium text-slate-950">{{ $availabilityMessage }}</p>
             </section>
         @endif
     </section>

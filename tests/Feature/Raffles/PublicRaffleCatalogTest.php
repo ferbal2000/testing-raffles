@@ -16,6 +16,14 @@ function publicCatalogUrl(string $path = ''): string
     return rtrim((string) config('app.public_url'), '/').$path;
 }
 
+function publicCatalogXpath(string $html): DOMXPath
+{
+    $document = new DOMDocument;
+    $document->loadHTML('<?xml encoding="UTF-8">'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+
+    return new DOMXPath($document);
+}
+
 beforeEach(function () {
     app()->setLocale('es');
 });
@@ -107,10 +115,10 @@ it('orders catalog cards by descending id and keeps cards lean', function () {
         ], false)
         ->assertSeeText('Premio reciente')
         ->assertSeeText("ID del sorteo: {$newerRaffle->id}")
-        ->assertSeeText('Participación no disponible')
+        ->assertSeeText('Las inscripciones están cerradas')
         ->assertSeeText('Premio anterior')
         ->assertSeeText("ID del sorteo: {$olderRaffle->id}")
-        ->assertSeeText('Participación disponible')
+        ->assertSeeText('Las inscripciones están abiertas')
         ->assertDontSee('type="search"', false)
         ->assertDontSee('name="search"', false)
         ->assertDontSee('?page=', false)
@@ -121,3 +129,53 @@ it('orders catalog cards by descending id and keeps cards lean', function () {
         ->assertDontSeeText('01/09/2026 10:00')
         ->assertDontSeeText('15/09/2026 18:00');
 });
+
+it('shows distinct availability copy scoped to each catalog card', function (string $state) {
+    $titles = [
+        'open' => 'Sorteo abierto',
+        'not_open' => 'Sorteo por abrir',
+        'closed' => 'Sorteo cerrado',
+    ];
+    $copy = [
+        'open' => 'Las inscripciones están abiertas',
+        'not_open' => 'Las inscripciones todavía no abrieron',
+        'closed' => 'Las inscripciones están cerradas',
+    ];
+
+    Raffle::factory()->published()->openedForParticipation(CarbonImmutable::parse('2026-07-01 09:00:00'))->create(['title' => $titles['open']]);
+    Raffle::factory()->published()->create(['title' => $titles['not_open']]);
+    Raffle::factory()->published()->participationClosed(
+        CarbonImmutable::parse('2026-07-01 09:00:00'),
+        CarbonImmutable::parse('2026-07-03 21:00:00'),
+    )->create(['title' => $titles['closed']]);
+
+    $response = $this->withServerVariables(['HTTP_HOST' => publicCatalogHost()])
+        ->get(publicCatalogUrl())
+        ->assertOk()
+        ->assertDontSeeText('Participación disponible')
+        ->assertDontSeeText('Participación no disponible');
+
+    $xpath = publicCatalogXpath($response->getContent());
+
+    foreach ($titles as $cardState => $title) {
+        $cardQuery = '//article[.//h2[normalize-space(.)="'.$title.'"]]';
+        $cards = $xpath->query($cardQuery);
+
+        expect($cards)->toHaveCount(1);
+
+        $availability = $xpath->evaluate('string('.$cardQuery.'/dl/div[dt[normalize-space(.)="Disponibilidad"]]/dd)');
+
+        expect(trim($availability))->toBe($copy[$cardState]);
+
+        foreach (array_diff($copy, [$copy[$cardState]]) as $forbiddenCopy) {
+            expect(str_contains($cards->item(0)->textContent, $forbiddenCopy))->toBeFalse();
+        }
+    }
+
+    expect(trim($xpath->evaluate('string(//article[.//h2[normalize-space(.)="'.$titles[$state].'"]]/dl/div[dt[normalize-space(.)="Disponibilidad"]]/dd)')))
+        ->toBe($copy[$state]);
+})->with([
+    'not open' => ['not_open'],
+    'open' => ['open'],
+    'closed' => ['closed'],
+]);
