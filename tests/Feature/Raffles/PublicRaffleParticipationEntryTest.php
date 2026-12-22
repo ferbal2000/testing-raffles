@@ -201,7 +201,9 @@ it('rejects submissions for a raffle that is already closed for participation', 
         ])
         ->assertOk()
         ->assertSeeText('La participación no está disponible en este momento.')
-        ->assertSeeText('La inscripción está cerrada por ahora.')
+        ->assertSeeText('Las inscripciones están cerradas')
+        ->assertDontSeeText('Las inscripciones están abiertas')
+        ->assertDontSeeText('Las inscripciones todavía no abrieron')
         ->assertDontSee('name="name"', false);
 
     assertDatabaseCount(RaffleRegistration::class, 0);

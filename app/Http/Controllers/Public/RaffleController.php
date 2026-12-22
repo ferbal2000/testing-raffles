@@ -125,9 +125,11 @@ final class RaffleController extends Controller
 
     private function availabilityMessageFor(Raffle $raffle): string
     {
-        return $raffle->canAcceptParticipants()
-            ? __('public-raffles.availability.open')
-            : __('public-raffles.availability.closed');
+        return match (true) {
+            $raffle->canAcceptParticipants() => __('public-raffles.availability.open'),
+            $raffle->canOpenParticipation() => __('public-raffles.availability.not_open'),
+            default => __('public-raffles.availability.closed'),
+        };
     }
 
     private function resolvePublicRaffle(int $raffle): Raffle
