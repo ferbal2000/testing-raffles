@@ -893,9 +893,15 @@ it('presents status filters with a visible label, shared styling hook, and non-c
         ->assertSee('class="registration-status-filter__link"', escape: false)
         ->assertSee('aria-current="page"', escape: false);
 
-    $content = $response->getContent();
-    expect(substr_count($content, 'registration-status-filter__link"'))->toBe(4)
-        ->and(substr_count($content, 'aria-current="page"'))->toBe(1);
+    $document = new DOMDocument;
+    $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+    $xpath = new DOMXPath($document);
+    $filter = '//nav[@aria-labelledby="registration-status-filter-label"]';
+
+    expect($xpath->query($filter.'//a[@class="registration-status-filter__link"]'))->toHaveCount(4)
+        ->and($xpath->query($filter.'//a[@aria-current="page"]'))->toHaveCount(1)
+        ->and($xpath->evaluate('string('.$filter.'//a[@aria-current="page"]/@href)'))
+        ->toBe(adminRaffleUrl("/raffles/{$raffle->id}/registrations?status=active"));
 });
 
 it('canonicalizes malformed, sparse, and unrelated status filter queries', function (string $query, string $canonicalQuery, int $page) {

@@ -1,4 +1,4 @@
-<x-layouts.app>
+<x-layouts.admin>
     <section class="w-full self-start space-y-6 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-8" aria-labelledby="draw-heading">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <header class="min-w-0 space-y-2">
@@ -74,4 +74,4 @@
             @endif
         @endif
     </section>
-</x-layouts.app>
+</x-layouts.admin>
