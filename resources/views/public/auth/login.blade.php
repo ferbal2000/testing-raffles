@@ -44,5 +44,10 @@
                 {{ __('public-auth.login.submit') }}
             </button>
         </form>
+
+        <p class="text-sm text-slate-600">
+            {{ __('public-auth.login.register_prompt') }}
+            <a class="font-medium text-slate-950 underline underline-offset-4" href="{{ route('public.register') }}">{{ __('public-auth.login.register_link') }}</a>
+        </p>
     </section>
 </x-layouts.app>

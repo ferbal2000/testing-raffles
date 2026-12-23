@@ -2,14 +2,19 @@
 
 use App\Http\Controllers\Public\AccountController;
 use App\Http\Controllers\Public\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Public\Auth\RegisteredUserController;
 use App\Models\Admin;
 use App\Models\Raffle;
 use App\Models\RaffleRegistration;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Route as RoutingRoute;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
 
 uses(RefreshDatabase::class);
@@ -88,13 +93,15 @@ afterEach(function () {
     putenv('PUBLIC_APP_URL=http://www.raffles.test');
 });
 
-it('registers public account session routes in configured-host and fallback modes', function (
+it('registers public account routes in configured-host and fallback modes', function (
     string $publicUrl,
     ?string $expectedDomain,
 ) {
     bootPublicAccountApplication($publicUrl);
 
     $expectedRoutes = [
+        'public.register' => [RegisteredUserController::class.'@create', 'GET', 'register', 'guest:web'],
+        'public.register.store' => [RegisteredUserController::class.'@store', 'POST', 'register', 'guest:web'],
         'public.login' => [AuthenticatedSessionController::class.'@create', 'GET', 'login', 'guest:web'],
         'public.login.store' => [AuthenticatedSessionController::class.'@store', 'POST', 'login', 'guest:web'],
         'public.account' => [AccountController::class.'@show', 'GET', 'account', 'auth:web'],
@@ -111,9 +118,6 @@ it('registers public account session routes in configured-host and fallback mode
             ->and($route?->gatherMiddleware())->toContain($middleware)
             ->and($route?->getDomain())->toBe($expectedDomain);
     }
-
-    expect(publicAccountRouteNamed('public.register'))->toBeNull()
-        ->and(publicAccountRouteNamed('public.register.store'))->toBeNull();
 })->with([
     'configured public host' => ['http://www.raffles.test', 'www.raffles.test'],
     'fallback routes' => ['/', null],
@@ -135,7 +139,7 @@ it('serves fallback public account routes and redirects guests explicitly on a h
         ->assertUnauthorized();
 });
 
-it('shows the public login form to guests on the public host', function () {
+it('shows public login and signup forms to guests on the public host', function () {
     $this->withServerVariables(['HTTP_HOST' => publicAccountHost()])
         ->get(publicAccountUrl('/login'))
         ->assertOk()
@@ -146,9 +150,167 @@ it('shows the public login form to guests on the public host', function () {
         ->assertSee('name="password"', false)
         ->assertDontSee('name="password_confirmation"', false)
         ->assertDontSee('name="remember"', false)
-        ->assertDontSee('/register', false)
-        ->assertDontSeeText('Creá tu cuenta')
         ->assertDontSeeText('Administración de sorteos');
+
+    $this->withServerVariables(['HTTP_HOST' => publicAccountHost()])
+        ->get(publicAccountUrl('/register'))
+        ->assertOk()
+        ->assertSeeText('Creá tu cuenta')
+        ->assertSeeText('Nombre')
+        ->assertSeeText('Correo electrónico')
+        ->assertSeeText('Contraseña')
+        ->assertSee('name="password_confirmation"', false)
+        ->assertDontSee('name="remember"', false)
+        ->assertDontSeeText('Administración de sorteos');
+});
+
+it('creates and signs in a normalized public account without verification mail or events', function () {
+    Event::fake([Registered::class]);
+    Mail::fake();
+    Notification::fake();
+
+    $registerPage = $this->withServerVariables(['HTTP_HOST' => publicAccountHost()])
+        ->get(publicAccountUrl('/register'))
+        ->assertOk();
+
+    $beforeSessionId = publicAccountSessionId($registerPage);
+
+    $response = $this->withServerVariables(['HTTP_HOST' => publicAccountHost()])
+        ->withCookie(publicAccountCookieName(), $beforeSessionId)
+        ->from(publicAccountUrl('/register'))
+        ->post(publicAccountUrl('/register'), [
+            'name' => '  Ada Lovelace  ',
+            'email' => '  ADA@Example.COM ',
+            'password' => 'secret-password',
+            'password_confirmation' => 'secret-password',
+        ]);
+
+    $response->assertRedirect(route('public.account'));
+
+    $user = User::query()->sole();
+
+    expect($user->name)->toBe('Ada Lovelace')
+        ->and($user->email)->toBe('ada@example.com')
+        ->and($user->email_verified_at)->toBeNull()
+        ->and($user->password)->not->toBe('secret-password')
+        ->and(Hash::check('secret-password', $user->password))->toBeTrue();
+
+    $this->assertAuthenticatedAs($user, 'web');
+    $this->assertGuest('admin');
+
+    $afterSessionId = publicAccountSessionId($response);
+
+    expect($afterSessionId)->not->toBe('')
+        ->and($afterSessionId)->not->toBe($beforeSessionId);
+
+    expect(publicAccountResponseCookies($response))
+        ->toHaveKey(publicAccountCookieName())
+        ->not->toHaveKey(publicAccountAdminCookieName());
+
+    Event::assertNotDispatched(Registered::class);
+    Mail::assertNothingSent();
+    Notification::assertNothingSent();
+
+    $this->withServerVariables(['HTTP_HOST' => publicAccountHost()])
+        ->withCookie(publicAccountCookieName(), $afterSessionId)
+        ->get(publicAccountUrl('/account'))
+        ->assertOk()
+        ->assertSeeText('Ada Lovelace')
+        ->assertSeeText('ada@example.com');
+});
+
+it('rejects invalid public signup input without creating a user or session', function (
+    array $payload,
+    string $errorField,
+    string $errorMessage,
+) {
+    $response = $this->withServerVariables(['HTTP_HOST' => publicAccountHost()])
+        ->from(publicAccountUrl('/register'))
+        ->post(publicAccountUrl('/register'), $payload);
+
+    $response->assertRedirect(publicAccountUrl('/register'))
+        ->assertSessionHasErrors([$errorField => $errorMessage])
+        ->assertSessionMissingInput('password')
+        ->assertSessionMissingInput('password_confirmation');
+
+    if (is_string($payload['name'] ?? null)) {
+        $response->assertSessionHasInput('name', trim($payload['name']));
+    }
+
+    if (is_string($payload['email'] ?? null)) {
+        $response->assertSessionHasInput('email', strtolower(trim($payload['email'])));
+    }
+
+    $this->assertGuest('web');
+    $this->assertGuest('admin');
+    expect(User::query()->count())->toBe(0);
+})->with([
+    'missing name' => [[
+        'name' => '',
+        'email' => 'ada@example.com',
+        'password' => 'secret-password',
+        'password_confirmation' => 'secret-password',
+    ], 'name', 'Ingresá tu nombre.'],
+    'missing email' => [[
+        'name' => 'Ada Lovelace',
+        'email' => '',
+        'password' => 'secret-password',
+        'password_confirmation' => 'secret-password',
+    ], 'email', 'Ingresá tu correo electrónico.'],
+    'malformed email' => [[
+        'name' => 'Ada Lovelace',
+        'email' => 'not-an-email',
+        'password' => 'secret-password',
+        'password_confirmation' => 'secret-password',
+    ], 'email', 'Ingresá un correo electrónico válido.'],
+    'missing password' => [[
+        'name' => 'Ada Lovelace',
+        'email' => 'ada@example.com',
+        'password' => '',
+        'password_confirmation' => '',
+    ], 'password', 'Ingresá tu contraseña.'],
+    'short password' => [[
+        'name' => 'Ada Lovelace',
+        'email' => 'ada@example.com',
+        'password' => '1234567',
+        'password_confirmation' => '1234567',
+    ], 'password', 'La contraseña debe tener al menos 8 caracteres.'],
+    'mismatched confirmation' => [[
+        'name' => 'Ada Lovelace',
+        'email' => 'ada@example.com',
+        'password' => 'secret-password',
+        'password_confirmation' => 'different-password',
+    ], 'password', 'La confirmación de la contraseña no coincide.'],
+]);
+
+it('rejects duplicate normalized signup email without creating or signing in a user', function () {
+    $existing = User::factory()->create([
+        'name' => 'Existing Ada',
+        'email' => 'ada@example.com',
+        'password' => Hash::make('existing-password'),
+    ]);
+
+    $response = $this->withServerVariables(['HTTP_HOST' => publicAccountHost()])
+        ->from(publicAccountUrl('/register'))
+        ->post(publicAccountUrl('/register'), [
+            'name' => 'Another Ada',
+            'email' => ' ADA@EXAMPLE.COM ',
+            'password' => 'new-password',
+            'password_confirmation' => 'new-password',
+        ]);
+
+    $response->assertRedirect(publicAccountUrl('/register'))
+        ->assertSessionHasErrors(['email' => 'Ese correo electrónico ya está registrado.'])
+        ->assertSessionMissingInput('password')
+        ->assertSessionMissingInput('password_confirmation')
+        ->assertSessionHasInput('email', 'ada@example.com');
+
+    $this->assertGuest('web');
+    $this->assertGuest('admin');
+
+    expect(User::query()->count())->toBe(1)
+        ->and($existing->fresh()->name)->toBe('Existing Ada')
+        ->and($existing->fresh()->email)->toBe('ada@example.com');
 });
 
 it('creates a public web session for valid normalized login credentials and rotates the session', function () {
@@ -293,7 +455,7 @@ it('shows an escaped private landing and logs out the public user cleanly', func
         ->assertRedirect(route('public.login'));
 });
 
-it('redirects already-authenticated public visitors from the login form to the private account', function () {
+it('redirects already-authenticated public visitors from guest forms to the private account', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user, 'web')
@@ -303,9 +465,24 @@ it('redirects already-authenticated public visitors from the login form to the p
 
     $this->actingAs($user, 'web')
         ->withServerVariables(['HTTP_HOST' => publicAccountHost()])
+        ->get(publicAccountUrl('/register'))
+        ->assertRedirect(route('public.account'));
+
+    $this->actingAs($user, 'web')
+        ->withServerVariables(['HTTP_HOST' => publicAccountHost()])
         ->post(publicAccountUrl('/login'), [
             'email' => 'ignored@example.com',
             'password' => 'ignored-password',
+        ])
+        ->assertRedirect(route('public.account'));
+
+    $this->actingAs($user, 'web')
+        ->withServerVariables(['HTTP_HOST' => publicAccountHost()])
+        ->post(publicAccountUrl('/register'), [
+            'name' => 'Ignored',
+            'email' => 'ignored@example.com',
+            'password' => 'ignored-password',
+            'password_confirmation' => 'ignored-password',
         ])
         ->assertRedirect(route('public.account'));
 

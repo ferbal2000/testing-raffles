@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Public\AccountController;
 use App\Http\Controllers\Public\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Public\Auth\RegisteredUserController;
 use App\Http\Controllers\Public\RaffleController;
 use App\Http\Controllers\RafflePrizeImageController;
 use App\Models\User;
@@ -40,6 +41,8 @@ $registerPublicCatalogRoutes = function (): void {
 
 $registerPublicAccountRoutes = function (): void {
     Route::middleware('guest:web')->group(function (): void {
+        Route::get('/register', [RegisteredUserController::class, 'create'])->name('public.register');
+        Route::post('/register', [RegisteredUserController::class, 'store'])->name('public.register.store');
         Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('public.login');
         Route::post('/login', [AuthenticatedSessionController::class, 'store'])->name('public.login.store');
     });
