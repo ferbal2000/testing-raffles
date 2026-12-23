@@ -65,50 +65,49 @@
                     </p>
                 </div>
 
-                <form method="POST" action="{{ route('public.raffles.participation.store', $raffle) }}" class="grid max-w-2xl gap-4 sm:grid-cols-2">
-                    @csrf
+                @if ($accountUser)
+                    <dl class="grid max-w-2xl gap-4 text-sm text-slate-700 sm:grid-cols-2">
+                        <div class="space-y-1 rounded-xl bg-slate-50 p-4">
+                            <dt class="font-medium text-slate-500">{{ __('public-raffles.participation.name_label') }}</dt>
+                            <dd class="text-base text-slate-950">{{ $accountUser->name }}</dd>
+                        </div>
 
-                    <div class="space-y-2">
-                        <label for="name" class="text-sm font-medium text-slate-700">{{ __('public-raffles.participation.name_label') }}</label>
-                        <input
-                            id="name"
-                            name="name"
-                            type="text"
-                            value="{{ old('name') }}"
-                            class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-slate-950 shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200"
-                            autocomplete="name"
-                        >
+                        <div class="space-y-1 rounded-xl bg-slate-50 p-4">
+                            <dt class="font-medium text-slate-500">{{ __('public-raffles.participation.email_label') }}</dt>
+                            <dd class="text-base text-slate-950">{{ $accountUser->email }}</dd>
+                        </div>
+                    </dl>
 
-                        @error('name')
-                            <p class="text-sm text-rose-700">{{ $message }}</p>
-                        @enderror
-                    </div>
+                    <form method="POST" action="{{ route('public.raffles.participation.store', $raffle) }}" class="max-w-2xl">
+                        @csrf
 
-                    <div class="space-y-2">
-                        <label for="email" class="text-sm font-medium text-slate-700">{{ __('public-raffles.participation.email_label') }}</label>
-                        <input
-                            id="email"
-                            name="email"
-                            type="email"
-                            value="{{ old('email') }}"
-                            class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-slate-950 shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200"
-                            autocomplete="email"
-                        >
-
-                        @error('email')
-                            <p class="text-sm text-rose-700">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <div class="sm:col-span-2">
                         <button
                             type="submit"
                             class="inline-flex items-center justify-center rounded-lg bg-slate-950 px-4 py-2 font-medium text-white transition hover:bg-slate-800"
                         >
                             {{ __('public-raffles.participation.submit') }}
                         </button>
+                    </form>
+                @else
+                    <div class="max-w-2xl space-y-3">
+                        <p class="text-sm text-slate-600">{{ __('public-raffles.participation.guest_description') }}</p>
+
+                        <div class="flex flex-wrap gap-3">
+                            <a
+                                href="{{ route('public.login') }}"
+                                class="inline-flex items-center justify-center rounded-lg bg-slate-950 px-4 py-2 font-medium text-white transition hover:bg-slate-800"
+                            >
+                                {{ __('public-raffles.participation.login_link') }}
+                            </a>
+                            <a
+                                href="{{ route('public.register') }}"
+                                class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium text-slate-950 transition hover:bg-slate-50"
+                            >
+                                {{ __('public-raffles.participation.register_link') }}
+                            </a>
+                        </div>
                     </div>
-                </form>
+                @endif
             </section>
         @else
             <section class="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-600">
