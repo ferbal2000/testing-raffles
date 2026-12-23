@@ -65,7 +65,8 @@ Before implementation, define image ordering, cover-image selection, removal and
 
 - The public catalog card and detail page distinguish three participation-availability states from the existing raffle predicates: `Las inscripciones todavía no abrieron` when registrations are not open yet, `Las inscripciones están abiertas` when the raffle can accept participants, and `Las inscripciones están cerradas` otherwise.
 - The public detail page shows `Las fechas informadas no abren ni cierran las inscripciones automáticamente.` near the date metadata, including when no dates are informed. Informed dates remain informational only and do not change availability, form visibility, or registration behavior.
-- The guest participation form is offered only while the raffle can accept participants. Existing public visibility, direct POST validation, duplicate-email handling, session feedback, registration storage, and closed-state rejection behavior remain unchanged.
+- New participation requires an authenticated public account (`User` on the `web` guard); guests keep browsing the public catalog, raffle detail, and prize. For an open raffle, an anonymous HTML POST redirects to `/login` with that raffle detail as the intended destination, and an anonymous JSON POST returns `401`; neither creates a registration or changes the count. Existing hidden, non-numeric, not-open, closed, and stale participation responses remain in effect before authentication is checked.
+- Same normalized email/raffle duplicates are rejected without creating or changing a row, including historical guest rows (`user_id` remains `null` with original name/email/status/timestamps); there is no historical claiming, linking, or deletion.
 - The public detail page displays the persisted registration count only while participation is open. The count is shown as stored registrations; it is not an eligibility, capacity, odds, or guaranteed-benefit statement.
 
 **Planned, not implemented:**
@@ -74,7 +75,7 @@ Before implementation, define image ordering, cover-image selection, removal and
 - Design persistent registration confirmation and the handling of duplicate submissions or ambiguous registration statuses (active, cancelled, flagged), including privacy and verification questions. Do not expose registration status by submitted email.
 - Clarify public registration-count semantics, including whether the displayed count should include all stored registrations or only active ones, without presenting the count as eligibility.
 - Clarify administrator workflow copy and controls distinguishing publishing a raffle from opening or closing its participation.
-- Next analysis priority: authenticated participation restrictions, email verification, and communications. The minimal public account foundation is documented below; these follow-ups are not implemented in this slice.
+- Next analysis priority: email verification, communications, historical guest registration handling, and the future credits/tickets model allowing multiple participations per user per raffle.
 
 ## Public account foundation
 
@@ -89,13 +90,13 @@ Public website visitors can create an account, sign in, sign out, and open a min
 
 - Accounts are usable immediately; registration leaves `email_verified_at` `null` (enabled is not verified). No verification email/event, Google login, password reset, or communications exists in this slice.
 - Public identity remains `App\Models\User` / `users` / `web` with the public session cookie. Admin identity, guards, cookies, routes, and login/logout behavior remain separate and unchanged.
-- Guest raffle participation is unchanged, stores `user_id` as `null`, and keeps duplicate-email rejection. No historical guest registration is linked to accounts; restricting participation to registered users is a future slice.
+- New raffle participation requires an authenticated public account and stores the account `user_id`; anonymous visitors cannot create guest registrations. Historical guest registrations remain unchanged with `user_id` `null`, duplicate-email rejection still applies, and no historical row is linked or deleted.
 - Registration/user association is distinct from eventual multiple ticket participations per raffle. No credits, tickets, numbers, draw changes, account linking, deletion, or permanent one-ticket restriction are introduced.
 
 **Planned, not implemented:**
 
 - Email verification by emailed link and by Google for Gmail accounts, together with password reset and communications.
-- Restricting participation to registered users, linking or cleaning up historical guest registrations, and the future credits/tickets model allowing multiple participations per user per raffle.
+- Linking or cleaning up historical guest registrations, and the future credits/tickets model allowing multiple participations per user per raffle.
 
 ## Identity boundary
 

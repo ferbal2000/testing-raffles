@@ -15,6 +15,7 @@ return [
         'name_label' => 'Nombre',
         'email_label' => 'Correo electrónico',
         'submit' => 'Quiero participar',
+        'auth_required' => 'Ingresá a tu cuenta para participar en este sorteo.',
         'success' => 'Tu participación quedó registrada.',
         'duplicate' => 'Ese correo ya estaba registrado para este sorteo.',
         'unavailable' => 'La participación no está disponible en este momento.',

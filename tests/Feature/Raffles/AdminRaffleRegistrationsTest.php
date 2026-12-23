@@ -331,7 +331,11 @@ it('renders every status action boundary and restores a flagged row through the 
         ->and($cancelledRegistration->fresh()->status)->toBe(RaffleRegistrationStatus::Cancelled);
 });
 
-it('preserves public registration eligibility and creates active registrations', function () {
+it('preserves public registration eligibility and creates active account-linked registrations', function () {
+    $user = User::factory()->create([
+        'name' => 'Public Regression Account',
+        'email' => 'public-regression@example.com',
+    ]);
     $raffle = Raffle::factory()
         ->published()
         ->openedForParticipation(CarbonImmutable::parse('2026-07-01 09:00:00'))
@@ -339,18 +343,20 @@ it('preserves public registration eligibility and creates active registrations',
     $publicHost = (string) parse_url((string) config('app.public_url'), PHP_URL_HOST);
     $publicUrl = rtrim((string) config('app.public_url'), '/');
 
-    $this->followingRedirects()
+    $this->actingAs($user, 'web')
+        ->followingRedirects()
         ->withServerVariables(['HTTP_HOST' => $publicHost])
         ->post("{$publicUrl}/raffles/{$raffle->id}/participation", [
-            'name' => 'Public Regression Guest',
-            'email' => ' PUBLIC-REGRESSION@Example.COM ',
+            'name' => 'Forged Regression Guest',
+            'email' => 'forged-regression@example.com',
         ])
         ->assertOk()
         ->assertSeeText('Tu participación quedó registrada.');
 
     assertDatabaseHas(RaffleRegistration::class, [
         'raffle_id' => $raffle->id,
-        'name' => 'Public Regression Guest',
+        'user_id' => $user->id,
+        'name' => 'Public Regression Account',
         'email' => 'public-regression@example.com',
         'status' => RaffleRegistrationStatus::Active->value,
     ]);

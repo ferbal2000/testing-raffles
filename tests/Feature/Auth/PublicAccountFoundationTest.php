@@ -561,8 +561,11 @@ it('keeps public account sessions out of admin routes', function () {
     expect($user->fresh()->email)->toBe('ada@example.com');
 });
 
-it('preserves public guest participation and duplicate rejection without account linking', function () {
-    $user = User::factory()->create(['email' => 'member@example.com']);
+it('requires an authenticated public account for participation and preserves duplicate rejection', function () {
+    $user = User::factory()->create([
+        'name' => 'Account Member',
+        'email' => '  MEMBER@Example.COM ',
+    ]);
 
     $raffle = Raffle::factory()
         ->published()
@@ -574,22 +577,35 @@ it('preserves public guest participation and duplicate rejection without account
             'name' => 'Guest Person',
             'email' => '  MEMBER@Example.COM ',
         ])
+        ->assertRedirect(route('public.login'))
+        ->assertSessionHas('url.intended', route('public.raffles.show', $raffle));
+
+    expect(RaffleRegistration::query()->count())->toBe(0)
+        ->and(User::query()->count())->toBe(1);
+
+    $this->actingAs($user, 'web')
+        ->withServerVariables(['HTTP_HOST' => publicAccountHost()])
+        ->post(publicAccountUrl("/raffles/{$raffle->id}/participation"), [
+            'name' => 'Forged Member',
+            'email' => 'forged@example.com',
+        ])
         ->assertRedirect(route('public.raffles.show', $raffle))
         ->assertSessionHas('public.raffles.participation_success', true);
 
     $registration = RaffleRegistration::query()->sole();
 
     expect($registration->raffle_id)->toBe($raffle->id)
-        ->and($registration->user_id)->toBeNull()
-        ->and($registration->name)->toBe('Guest Person')
+        ->and($registration->user_id)->toBe($user->id)
+        ->and($registration->name)->toBe('Account Member')
         ->and($registration->email)->toBe('member@example.com')
         ->and(User::query()->count())->toBe(1)
-        ->and($user->fresh()->email)->toBe('member@example.com');
+        ->and($user->fresh()->email)->toBe('  MEMBER@Example.COM ');
 
-    $this->withServerVariables(['HTTP_HOST' => publicAccountHost()])
+    $this->actingAs($user, 'web')
+        ->withServerVariables(['HTTP_HOST' => publicAccountHost()])
         ->post(publicAccountUrl("/raffles/{$raffle->id}/participation"), [
-            'name' => 'Another Guest',
-            'email' => 'member@example.com',
+            'name' => 'Another Member',
+            'email' => 'forged@example.com',
         ])
         ->assertRedirect(route('public.raffles.show', $raffle))
         ->assertSessionHas('public.raffles.participation_duplicate', true);

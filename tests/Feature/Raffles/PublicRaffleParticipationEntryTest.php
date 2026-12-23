@@ -4,6 +4,7 @@ use App\Enums\RaffleRegistrationStatus;
 use App\Models\Admin;
 use App\Models\Raffle;
 use App\Models\RaffleRegistration;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -125,63 +126,151 @@ it('treats registrations without an explicit status as active at the storage bou
     ]);
 });
 
-it('accepts an eligible guest submission and stores a normalized registration', function () {
+it('accepts an eligible authenticated account submission and derives stored identity from the account', function () {
+    $user = User::factory()->create([
+        'name' => 'Ada Lovelace',
+        'email' => '  ADA@Example.COM ',
+    ]);
     $raffle = Raffle::factory()
         ->published()
         ->openedForParticipation(CarbonImmutable::parse('2026-07-01 09:00:00'))
         ->create();
 
-    $this->followingRedirects()
+    $this->actingAs($user, 'web')
         ->withServerVariables(['HTTP_HOST' => publicParticipationHost()])
         ->post(publicParticipationUrl("/raffles/{$raffle->id}/participation"), [
-            'name' => 'Ada Lovelace',
-            'email' => '  ADA@Example.COM ',
+            'name' => '',
+            'email' => 'not-an-email',
+            'user_id' => 999999,
+            'status' => RaffleRegistrationStatus::Cancelled->value,
         ])
-        ->assertOk()
-        ->assertSeeText('Tu participación quedó registrada.');
+        ->assertRedirect(route('public.raffles.show', $raffle))
+        ->assertSessionHas('public.raffles.participation_success', true);
 
     assertDatabaseHas(RaffleRegistration::class, [
         'raffle_id' => $raffle->id,
-        'user_id' => null,
+        'user_id' => $user->id,
         'name' => 'Ada Lovelace',
         'email' => 'ada@example.com',
         'status' => RaffleRegistrationStatus::Active->value,
     ]);
-
-    expect(RaffleRegistration::query()->firstOrFail()->status)->toBe(RaffleRegistrationStatus::Active);
-
     assertDatabaseCount(RaffleRegistration::class, 1);
 
+    expect(RaffleRegistration::query()->sole()->status)->toBe(RaffleRegistrationStatus::Active);
+
+    $this->actingAs($user, 'web')
+        ->withServerVariables(['HTTP_HOST' => publicParticipationHost()])
+        ->get(publicParticipationUrl("/raffles/{$raffle->id}"))
+        ->assertOk()
+        ->assertSeeText('1 persona ya está registrada en este sorteo.');
 });
 
-it('does not create another registration for a duplicate normalized email', function () {
+it('rejects a duplicate normalized account email without changing a historical guest registration', function () {
+    $user = User::factory()->create([
+        'name' => 'Account Ada',
+        'email' => '  ADA@Example.COM ',
+    ]);
     $raffle = Raffle::factory()
         ->published()
         ->openedForParticipation(CarbonImmutable::parse('2026-07-01 09:00:00'))
         ->create();
 
-    RaffleRegistration::factory()->for($raffle)->create([
-        'name' => 'Existing Guest',
-        'email' => '  ADA@Example.COM ',
+    $registrationId = DB::table('raffle_registrations')->insertGetId([
+        'raffle_id' => $raffle->id,
+        'user_id' => null,
+        'name' => 'Historical Guest',
+        'email' => 'ada@example.com',
+        'status' => RaffleRegistrationStatus::Flagged->value,
+        'created_at' => '2026-07-01 10:00:00',
+        'updated_at' => '2026-07-02 11:00:00',
     ]);
+    $before = DB::table('raffle_registrations')->where('id', $registrationId)->first();
 
-    $this->followingRedirects()
+    $this->actingAs($user, 'web')
         ->withServerVariables(['HTTP_HOST' => publicParticipationHost()])
         ->post(publicParticipationUrl("/raffles/{$raffle->id}/participation"), [
-            'name' => 'Another Name',
-            'email' => ' ADA@EXAMPLE.COM ',
+            'name' => 'Forged Name',
+            'email' => 'forged@example.com',
         ])
-        ->assertOk()
-        ->assertSeeText('Ese correo ya estaba registrado para este sorteo.');
+        ->assertRedirect(route('public.raffles.show', $raffle))
+        ->assertSessionHas('public.raffles.participation_duplicate', true);
 
     assertDatabaseCount(RaffleRegistration::class, 1);
 
-    assertDatabaseHas(RaffleRegistration::class, [
-        'raffle_id' => $raffle->id,
-        'name' => 'Existing Guest',
-        'email' => 'ada@example.com',
-    ]);
+    $after = DB::table('raffle_registrations')->where('id', $registrationId)->first();
 
+    expect($after)->toEqual($before)
+        ->and($after->user_id)->toBeNull()
+        ->and($after->status)->toBe(RaffleRegistrationStatus::Flagged->value);
+});
+
+it('redirects an available guest HTML participation submission to public login with the detail intended destination without mutation', function () {
+    $raffle = Raffle::factory()
+        ->published()
+        ->openedForParticipation(CarbonImmutable::parse('2026-07-01 09:00:00'))
+        ->create();
+
+    $response = $this->withServerVariables(['HTTP_HOST' => publicParticipationHost()])
+        ->post(publicParticipationUrl("/raffles/{$raffle->id}/participation"), [
+            'name' => 'Guest Person',
+            'email' => 'guest@example.com',
+        ]);
+
+    $response->assertRedirect(route('public.login'))
+        ->assertSessionHas('url.intended', route('public.raffles.show', $raffle));
+
+    assertDatabaseCount(RaffleRegistration::class, 0);
+
+    $this->withServerVariables(['HTTP_HOST' => publicParticipationHost()])
+        ->get(publicParticipationUrl("/raffles/{$raffle->id}"))
+        ->assertOk()
+        ->assertSeeText('Todavía no hay personas registradas en este sorteo.');
+});
+
+it('returns 401 for an available guest JSON participation submission without mutation', function () {
+    $raffle = Raffle::factory()
+        ->published()
+        ->openedForParticipation(CarbonImmutable::parse('2026-07-01 09:00:00'))
+        ->create();
+
+    $this->withServerVariables([
+        'HTTP_HOST' => publicParticipationHost(),
+        'HTTP_ACCEPT' => 'application/json',
+    ])->postJson(publicParticipationUrl("/raffles/{$raffle->id}/participation"), [
+        'name' => 'Guest Person',
+        'email' => 'guest@example.com',
+    ])->assertUnauthorized()
+        ->assertJson(['message' => 'Ingresá a tu cuenta para participar en este sorteo.']);
+
+    assertDatabaseCount(RaffleRegistration::class, 0);
+});
+
+it('does not authorize participation with an admin session alone', function () {
+    $admin = Admin::factory()->create();
+    $raffle = Raffle::factory()
+        ->published()
+        ->openedForParticipation(CarbonImmutable::parse('2026-07-01 09:00:00'))
+        ->create();
+
+    $this->actingAs($admin, 'admin')
+        ->withServerVariables(['HTTP_HOST' => publicParticipationHost()])
+        ->post(publicParticipationUrl("/raffles/{$raffle->id}/participation"), [
+            'name' => 'Admin Person',
+            'email' => $admin->email,
+        ])
+        ->assertRedirect(route('public.login'))
+        ->assertSessionHas('url.intended', route('public.raffles.show', $raffle));
+
+    $this->actingAs($admin, 'admin')
+        ->withServerVariables([
+            'HTTP_HOST' => publicParticipationHost(),
+            'HTTP_ACCEPT' => 'application/json',
+        ])->postJson(publicParticipationUrl("/raffles/{$raffle->id}/participation"), [
+            'name' => 'Admin Person',
+            'email' => $admin->email,
+        ])->assertUnauthorized();
+
+    assertDatabaseCount(RaffleRegistration::class, 0);
 });
 
 it('rejects submissions for a raffle that is already closed for participation', function () {
@@ -207,7 +296,33 @@ it('rejects submissions for a raffle that is already closed for participation', 
         ->assertDontSee('name="name"', false);
 
     assertDatabaseCount(RaffleRegistration::class, 0);
+});
 
+it('rejects submissions for a raffle whose participation has not opened yet', function () {
+    $raffle = Raffle::factory()
+        ->published()
+        ->create();
+
+    $this->withServerVariables(['HTTP_HOST' => publicParticipationHost()])
+        ->post(publicParticipationUrl("/raffles/{$raffle->id}/participation"), [
+            'name' => 'Guest Person',
+            'email' => 'guest@example.com',
+        ])
+        ->assertRedirect(route('public.raffles.show', $raffle))
+        ->assertSessionHas('public.raffles.participation_unavailable');
+
+    assertDatabaseCount(RaffleRegistration::class, 0);
+});
+
+it('returns 404 for non-numeric participation submission paths', function () {
+    $this->withServerVariables(['HTTP_HOST' => publicParticipationHost()])
+        ->post(publicParticipationUrl('/raffles/not-a-number/participation'), [
+            'name' => 'Guest Person',
+            'email' => 'guest@example.com',
+        ])
+        ->assertNotFound();
+
+    assertDatabaseCount(RaffleRegistration::class, 0);
 });
 
 it('revalidates eligibility server-side for stale pages before storing a registration', function () {
@@ -346,26 +461,6 @@ it('shows unavailable feedback on the public catalog when a stale submit targets
         ->assertOk()
         ->assertSeeText('Catálogo público')
         ->assertSeeText('La participación no está disponible en este momento.');
-
-    assertDatabaseCount(RaffleRegistration::class, 0);
-});
-
-it('rejects invalid guest submission data without storing a registration', function () {
-    $raffle = Raffle::factory()
-        ->published()
-        ->openedForParticipation(CarbonImmutable::parse('2026-07-01 09:00:00'))
-        ->create();
-
-    $this->from(publicParticipationUrl("/raffles/{$raffle->id}"))
-        ->followingRedirects()
-        ->withServerVariables(['HTTP_HOST' => publicParticipationHost()])
-        ->post(publicParticipationUrl("/raffles/{$raffle->id}/participation"), [
-            'name' => '',
-            'email' => 'invalid-email',
-        ])
-        ->assertOk()
-        ->assertSeeText('Revisá los datos del formulario e intentá de nuevo.')
-        ->assertSee('value="invalid-email"', false);
 
     assertDatabaseCount(RaffleRegistration::class, 0);
 });
