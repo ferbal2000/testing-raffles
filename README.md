@@ -74,7 +74,27 @@ Before implementation, define image ordering, cover-image selection, removal and
 - Design persistent registration confirmation and the handling of duplicate submissions or ambiguous registration statuses (active, cancelled, flagged), including privacy and verification questions. Do not expose registration status by submitted email.
 - Clarify public registration-count semantics, including whether the displayed count should include all stored registrations or only active ones, without presenting the count as eligibility.
 - Clarify administrator workflow copy and controls distinguishing publishing a raffle from opening or closing its participation.
-- Next analysis priority: the user panel, login, signup, participation in a raffle, and communications. These are future work and are not implemented in this slice.
+- Next analysis priority: public signup, authenticated participation restrictions, email verification, and communications. The public login/logout and private account landing are documented below; these follow-ups are not implemented in this slice.
+
+## Public account foundation
+
+Public website visitors with an existing account can sign in, sign out, and open a minimal private account page on the public host and the existing hostless fallback. Public signup is not available in this slice.
+
+| Action | Public route | Behavior |
+|---|---|---|
+| Login | `GET` / `POST /login` | Trims/lowercases email and creates a public `web` session for valid credentials. Unknown email and wrong password share one generic Spanish message; no remember-me is offered. |
+| Private account | `GET /account` | Requires the public `web` session and renders escaped name/email plus logout. Guest HTML requests redirect to `/login`, JSON requests stay `401`, and authenticated public visitors opening login redirect to `/account`. |
+| Logout | `POST /logout` | Invalidates the public session and redirects to `/login`. |
+
+- Public identity remains `App\Models\User` / `users` / `web` with the public session cookie. Admin identity, guards, cookies, routes, and login/logout behavior remain separate and unchanged.
+- Guest raffle participation is unchanged, stores `user_id` as `null`, and keeps duplicate-email rejection. No historical guest registration is linked to accounts; restricting participation to registered users is a future slice.
+- Registration/user association is distinct from eventual multiple ticket participations per raffle. No credits, tickets, numbers, draw changes, account linking, deletion, or permanent one-ticket restriction are introduced.
+
+**Planned, not implemented:**
+
+- Public signup for new accounts, including account creation and automatic sign-in.
+- Email verification by emailed link and by Google for Gmail accounts, together with password reset and communications.
+- Restricting participation to registered users, linking or cleaning up historical guest registrations, and the future credits/tickets model allowing multiple participations per user per raffle.
 
 ## Identity boundary
 
