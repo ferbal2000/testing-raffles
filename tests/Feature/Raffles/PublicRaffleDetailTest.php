@@ -2,6 +2,7 @@
 
 use App\Models\Raffle;
 use App\Models\RaffleRegistration;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -90,7 +91,7 @@ it('keeps backfilled title, numeric id, and lifecycle status separately visible'
     expect($response->getContent())->toMatch('/<h1[^>]*>Sorteo #42<\/h1>/');
 });
 
-it('shows the guest participation form only while participation is open', function () {
+it('shows guest account links instead of a guest participation form only while participation is open', function () {
     $openRaffle = Raffle::factory()
         ->published()
         ->openedForParticipation(CarbonImmutable::parse('2026-07-01 09:00:00'))
@@ -110,12 +111,18 @@ it('shows the guest participation form only while participation is open', functi
         ->assertSeeText('Las inscripciones están abiertas')
         ->assertDontSeeText('Las inscripciones todavía no abrieron')
         ->assertDontSeeText('Las inscripciones están cerradas')
-        ->assertSeeText('Completá tus datos para participar')
-        ->assertSeeText('Nombre')
-        ->assertSeeText('Correo electrónico')
-        ->assertSeeText('Quiero participar')
-        ->assertSee('name="name"', false)
-        ->assertSee('name="email"', false)
+        ->assertSeeText('Participá en este sorteo')
+        ->assertSeeText('Solo las personas con una cuenta registrada pueden inscribirse.')
+        ->assertSeeText('Ingresá a tu cuenta o creá una para participar.')
+        ->assertSeeText('Ingresar a tu cuenta')
+        ->assertSeeText('Crear una cuenta')
+        ->assertSee('href="'.route('public.login').'"', false)
+        ->assertSee('href="'.route('public.register').'"', false)
+        ->assertDontSee('name="name"', false)
+        ->assertDontSee('name="email"', false)
+        ->assertDontSeeText('Quiero participar')
+        ->assertDontSee('action="'.route('public.raffles.participation.store', $openRaffle).'"', false)
+        ->assertDontSeeText('Completá tus datos para participar')
         ->assertDontSeeText('Comprar ticket')
         ->assertDontSeeText('Ticket')
         ->assertDontSeeText('Número')
@@ -131,10 +138,50 @@ it('shows the guest participation form only while participation is open', functi
         ->assertDontSee('name="name"', false)
         ->assertDontSee('name="email"', false)
         ->assertDontSeeText('Quiero participar')
+        ->assertDontSeeText('Ingresar a tu cuenta')
+        ->assertDontSeeText('Crear una cuenta')
+        ->assertDontSee('href="'.route('public.login').'"', false)
+        ->assertDontSee('href="'.route('public.register').'"', false)
         ->assertDontSeeText('Comprar ticket');
 });
 
-it('renders distinct availability copy and form visibility for each participation state', function (string $state, string $title, string $expected, bool $showsForm) {
+it('shows escaped read-only account identity and one-click participation POST to an authenticated public user', function () {
+    $user = User::factory()->create([
+        'name' => '<script>alert("participant")</script> Ada',
+        'email' => 'ada@example.com',
+    ]);
+    $raffle = Raffle::factory()
+        ->published()
+        ->openedForParticipation(CarbonImmutable::parse('2026-07-01 09:00:00'))
+        ->create();
+
+    $response = $this->actingAs($user, 'web')
+        ->withServerVariables(['HTTP_HOST' => publicRaffleHost()])
+        ->get(publicRaffleUrl("/raffles/{$raffle->id}"))
+        ->assertOk()
+        ->assertSeeText('Las inscripciones están abiertas')
+        ->assertSeeText('Participá en este sorteo')
+        ->assertSeeText('Solo las personas con una cuenta registrada pueden inscribirse.')
+        ->assertSeeText('<script>alert("participant")</script> Ada')
+        ->assertSee('&lt;script&gt;alert(&quot;participant&quot;)&lt;/script&gt; Ada', false)
+        ->assertDontSee('<script>alert("participant")</script>', false)
+        ->assertSeeText('ada@example.com')
+        ->assertSeeText('Quiero participar')
+        ->assertSee('method="POST"', false)
+        ->assertSee('action="'.route('public.raffles.participation.store', $raffle).'"', false)
+        ->assertSee('name="_token"', false)
+        ->assertDontSee('name="name"', false)
+        ->assertDontSee('name="email"', false)
+        ->assertDontSeeText('Ingresá a tu cuenta o creá una para participar.')
+        ->assertDontSeeText('Ingresar a tu cuenta')
+        ->assertDontSeeText('Crear una cuenta')
+        ->assertDontSee('href="'.route('public.login').'"', false)
+        ->assertDontSee('href="'.route('public.register').'"', false);
+
+    expect($response->getContent())->toMatch('/<input[^>]*name="_token"[^>]*value="[^"]+"[^>]*>/');
+});
+
+it('renders distinct availability copy and entry visibility for each participation state', function (string $state, string $title, string $expected, bool $showsGuestLinks) {
     $factory = Raffle::factory()->published();
 
     $factory = match ($state) {
@@ -168,15 +215,21 @@ it('renders distinct availability copy and form visibility for each participatio
 
     expect(trim($availability))->toBe($expected);
 
-    if ($showsForm) {
-        $response->assertSee('name="name"', false)
-            ->assertSee('name="email"', false)
-            ->assertSeeText('Quiero participar');
+    if ($showsGuestLinks) {
+        $response->assertSee('href="'.route('public.login').'"', false)
+            ->assertSee('href="'.route('public.register').'"', false)
+            ->assertSeeText('Ingresar a tu cuenta')
+            ->assertSeeText('Crear una cuenta')
+            ->assertDontSee('name="name"', false)
+            ->assertDontSee('name="email"', false)
+            ->assertDontSeeText('Quiero participar');
         expect($unavailablePanel)->toHaveCount(0);
     } else {
         $response->assertDontSee('name="name"', false)
             ->assertDontSee('name="email"', false)
-            ->assertDontSeeText('Quiero participar');
+            ->assertDontSeeText('Quiero participar')
+            ->assertDontSee('href="'.route('public.login').'"', false)
+            ->assertDontSee('href="'.route('public.register').'"', false);
         expect($unavailablePanel)->toHaveCount(1);
     }
 })->with([
@@ -267,7 +320,11 @@ it('treats dates as informational metadata and shows the date note for future, p
             ->assertSeeText('Las inscripciones están abiertas')
             ->assertSeeText('01/06/2000 10:00')
             ->assertSeeText('05/06/2000 18:00')
-            ->assertSee('name="name"', false),
+            ->assertSee('href="'.route('public.login').'"', false)
+            ->assertSee('href="'.route('public.register').'"', false)
+            ->assertDontSee('name="name"', false)
+            ->assertDontSee('name="email"', false)
+            ->assertDontSeeText('Quiero participar'),
         'absent' => $this->withServerVariables(['HTTP_HOST' => publicRaffleHost()])
             ->get(publicRaffleUrl("/raffles/{$absentDatesRaffle->id}"))
             ->assertOk()
