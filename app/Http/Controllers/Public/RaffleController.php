@@ -5,10 +5,13 @@ namespace App\Http\Controllers\Public;
 use App\Enums\RaffleStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Raffle;
+use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -27,17 +30,19 @@ final class RaffleController extends Controller
     public function show(int $raffle): View
     {
         $resolvedRaffle = $this->resolvePublicRaffle($raffle);
+        $accountUser = Auth::guard('web')->user();
 
         session()->put($this->publicRaffleSessionKey($resolvedRaffle->getKey()), true);
 
         return view('public.raffles.show', [
             'raffle' => $resolvedRaffle,
+            'accountUser' => $accountUser instanceof User ? $accountUser : null,
             'statusMessage' => $this->statusMessageFor($resolvedRaffle),
             'availabilityMessage' => $this->availabilityMessageFor($resolvedRaffle),
         ]);
     }
 
-    public function storeParticipation(Request $request, int $raffle): RedirectResponse
+    public function storeParticipation(Request $request, int $raffle): RedirectResponse|JsonResponse
     {
         $allowsStaleUnavailableResponse = $request->session()->has($this->publicRaffleSessionKey($raffle));
 
@@ -51,16 +56,27 @@ final class RaffleController extends Controller
             return $this->redirectToUnavailableDestination($resolvedRaffle);
         }
 
-        $request->merge([
-            'email' => $this->normalizeEmail((string) $request->string('email')),
-        ]);
+        $accountUser = Auth::guard('web')->user();
 
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email:rfc', 'max:255'],
-        ]);
+        if (! $accountUser instanceof User) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => __('public-raffles.participation.auth_required'),
+                ], 401);
+            }
 
-        $result = DB::transaction(function () use ($resolvedRaffle, $validated): array {
+            $request->session()->put('url.intended', route('public.raffles.show', $resolvedRaffle));
+
+            return redirect()->route('public.login');
+        }
+
+        $identity = [
+            'name' => (string) $accountUser->name,
+            'email' => $this->normalizeEmail((string) $accountUser->email),
+            'user_id' => (int) $accountUser->getAuthIdentifier(),
+        ];
+
+        $result = DB::transaction(function () use ($resolvedRaffle, $identity): array {
             $lockedRaffle = Raffle::query()
                 ->lockForUpdate()
                 ->findOrFail($resolvedRaffle->getKey());
@@ -73,10 +89,10 @@ final class RaffleController extends Controller
             }
 
             $registration = $lockedRaffle->registrations()->createOrFirst(
-                ['email' => $validated['email']],
+                ['email' => $identity['email']],
                 [
-                    'user_id' => null,
-                    'name' => $validated['name'],
+                    'user_id' => $identity['user_id'],
+                    'name' => $identity['name'],
                 ],
             );
 

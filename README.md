@@ -65,7 +65,9 @@ Before implementation, define image ordering, cover-image selection, removal and
 
 - The public catalog card and detail page distinguish three participation-availability states from the existing raffle predicates: `Las inscripciones todavía no abrieron` when registrations are not open yet, `Las inscripciones están abiertas` when the raffle can accept participants, and `Las inscripciones están cerradas` otherwise.
 - The public detail page shows `Las fechas informadas no abren ni cierran las inscripciones automáticamente.` near the date metadata, including when no dates are informed. Informed dates remain informational only and do not change availability, form visibility, or registration behavior.
-- The guest participation form is offered only while the raffle can accept participants. Existing public visibility, direct POST validation, duplicate-email handling, session feedback, registration storage, and closed-state rejection behavior remain unchanged.
+- New participation requires an authenticated public account (`User` on the `web` guard); guests keep browsing the public catalog, raffle detail, and prize. For an open raffle, an anonymous HTML POST redirects to `/login` with that raffle detail as the intended destination, and an anonymous JSON POST returns `401`; neither creates a registration or changes the count. Existing hidden, non-numeric, not-open, closed, and stale participation responses remain in effect before authentication is checked.
+- While participation is open, authenticated visitors see their escaped account name and email as read-only identity and confirm with one CSRF-protected `Quiero participar` POST. Guests see login and registration links instead of a guest form. Submitted identity fields are ignored: the stored registration uses the account's name, normalized email, `user_id`, and the default `active` status through the existing transactional eligibility and duplicate-safe path.
+- Same normalized email/raffle duplicates are rejected without creating or changing a row, including historical guest rows (`user_id` remains `null` with original name/email/status/timestamps); there is no historical claiming, linking, or deletion.
 - The public detail page displays the persisted registration count only while participation is open. The count is shown as stored registrations; it is not an eligibility, capacity, odds, or guaranteed-benefit statement.
 
 **Planned, not implemented:**
@@ -74,7 +76,7 @@ Before implementation, define image ordering, cover-image selection, removal and
 - Design persistent registration confirmation and the handling of duplicate submissions or ambiguous registration statuses (active, cancelled, flagged), including privacy and verification questions. Do not expose registration status by submitted email.
 - Clarify public registration-count semantics, including whether the displayed count should include all stored registrations or only active ones, without presenting the count as eligibility.
 - Clarify administrator workflow copy and controls distinguishing publishing a raffle from opening or closing its participation.
-- Next analysis priority: authenticated participation restrictions, email verification, and communications. The minimal public account foundation is documented below; these follow-ups are not implemented in this slice.
+- Next analysis priority: email verification, communications, historical guest registration handling, and the future credits/tickets model allowing multiple participations per user per raffle.
 
 ## Public account foundation
 
@@ -89,13 +91,13 @@ Public website visitors can create an account, sign in, sign out, and open a min
 
 - Accounts are usable immediately; registration leaves `email_verified_at` `null` (enabled is not verified). No verification email/event, Google login, password reset, or communications exists in this slice.
 - Public identity remains `App\Models\User` / `users` / `web` with the public session cookie. Admin identity, guards, cookies, routes, and login/logout behavior remain separate and unchanged.
-- Guest raffle participation is unchanged, stores `user_id` as `null`, and keeps duplicate-email rejection. No historical guest registration is linked to accounts; restricting participation to registered users is a future slice.
+- New raffle participation requires an authenticated public account and stores the account `user_id`; anonymous visitors cannot create guest registrations. Historical guest registrations remain unchanged with `user_id` `null`, duplicate-email rejection still applies, and no historical row is linked or deleted.
 - Registration/user association is distinct from eventual multiple ticket participations per raffle. No credits, tickets, numbers, draw changes, account linking, deletion, or permanent one-ticket restriction are introduced.
 
 **Planned, not implemented:**
 
 - Email verification by emailed link and by Google for Gmail accounts, together with password reset and communications.
-- Restricting participation to registered users, linking or cleaning up historical guest registrations, and the future credits/tickets model allowing multiple participations per user per raffle.
+- Linking or cleaning up historical guest registrations, and the future credits/tickets model allowing multiple participations per user per raffle.
 
 ## Identity boundary
 
@@ -191,7 +193,7 @@ Use a new raffle and fictitious participant details on your local instance. Afte
 | --- | --- | --- |
 | 1. Create and publish | Sign in on the [admin site](http://admin.raffles.test:8000), create a raffle, and publish it from the raffle list. | A draft does not accept registrations. Publishing makes the raffle public but does not open registrations. |
 | 2. Open registrations | Open participation from the same raffle row. | The raffle now accepts registrations. |
-| 3. Register two participants | Open the raffle on the [public site](http://www.raffles.test:8000) and submit two registrations with distinct fictitious names and email addresses. Check the registrations list in the admin panel. | Both registrations appear in the admin list. |
+| 3. Register two participants | Open the raffle on the [public site](http://www.raffles.test:8000). A guest sees login and registration links instead of a participation form. Create and sign in as two separate fictitious public accounts and confirm participation with each account's read-only identity. Check the registrations list in the admin panel. | Both account-linked registrations appear in the admin list. |
 | 4. Close the raffle | In the admin panel, close the raffle itself, not just its registration window. | Registration ends. Closing the raffle does not draw a winner. |
 | 5. Draw and reopen the result | Open **Preparar sorteo** from the closed raffle, confirm the draw, then return to the raffle list and choose **Ver resultado del sorteo**. | The saved result shows the same winner, their name and email, and the draw evidence. The preview before confirmation shows eligibility counts, not contact details. |
 | 6. Check the public boundary | Return to the public window and revisit the raffle URL. | The public site does not disclose the draw result or the winner’s contact details. |

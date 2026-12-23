@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define the first bounded public account slice using the existing public `User` / `users` / `web` identity boundary while preserving admin isolation and current guest participation.
+Define the bounded public account slice using the existing public `User` / `users` / `web` identity boundary, with admin isolation and account-only raffle participation.
 
 ## Requirements
 
@@ -132,13 +132,14 @@ Public account flows MUST use the existing public `User` / `users` / `web` guard
 - THEN the admin route redirects to admin login
 - AND the admin guard probe remains unauthenticated
 
-### Requirement: Guest participation and future ticket scope are preserved
+### Requirement: Account-only participation and future ticket scope
 
-This slice MUST leave public guest participation, duplicate rejection, `user_id` null storage, `RaffleController`, and registration schema unchanged. It MUST NOT add credits, tickets, multiple-ticket behavior, draw changes, account linking, or deletion. Future verification, authenticated-only participation, and credits/tickets MUST remain documented future work only.
+New public participation MUST require an authenticated public `web` account. Anonymous visitors retain browsing but cannot create registrations. Historical guest rows with `user_id` null MUST remain untouched, and duplicate rejection still applies. This slice MUST NOT add credits, tickets, multiple participations per user, draw changes, payments, verification, communications, historical account linking, or deletion; those remain documented future work only.
 
-#### Scenario: Guest participation remains unchanged
+#### Scenario: Public account is required for new participation
 
-- GIVEN a published raffle can accept participants and a public user exists with the same email
-- WHEN a guest submits that email
-- THEN a guest registration is stored with `user_id` null and duplicate rejection still applies
-- AND no account linking or ticket behavior is introduced
+- GIVEN a published raffle can accept participants and a public user exists with the same email as a historical guest registration
+- WHEN a guest attempts to submit participation for that email
+- THEN the guest is redirected or receives `401` according to request type without creating or changing any registration
+- AND when the matching public user is authenticated and submits participation, duplicate rejection returns the existing feedback without linking or changing the historical guest row
+- AND no ticket, credit, or multiple-participation behavior is introduced
