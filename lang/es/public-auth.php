@@ -1,0 +1,46 @@
+<?php
+
+return [
+    'login' => [
+        'title' => 'Ingresá a tu cuenta',
+        'description' => 'Accedé con tu correo electrónico y contraseña.',
+        'email_label' => 'Correo electrónico',
+        'password_label' => 'Contraseña',
+        'submit' => 'Ingresar',
+        'register_prompt' => '¿Todavía no tenés una cuenta?',
+        'register_link' => 'Creá tu cuenta',
+        'invalid_credentials' => 'Las credenciales ingresadas no son válidas.',
+    ],
+    'register' => [
+        'title' => 'Creá tu cuenta',
+        'description' => 'Registrate con tu nombre, correo electrónico y contraseña.',
+        'name_label' => 'Nombre',
+        'email_label' => 'Correo electrónico',
+        'password_label' => 'Contraseña',
+        'password_confirmation_label' => 'Confirmar contraseña',
+        'submit' => 'Registrarme',
+        'login_prompt' => '¿Ya tenés una cuenta?',
+        'login_link' => 'Ingresá',
+    ],
+    'account' => [
+        'title' => 'Mi cuenta',
+        'description' => 'Este es tu espacio privado en el sitio público.',
+        'name_label' => 'Nombre',
+        'email_label' => 'Correo electrónico',
+        'logout' => 'Cerrar sesión',
+    ],
+    'validation' => [
+        'name_required' => 'Ingresá tu nombre.',
+        'name_string' => 'El nombre debe ser un texto válido.',
+        'name_max' => 'El nombre no puede superar los 255 caracteres.',
+        'email_required' => 'Ingresá tu correo electrónico.',
+        'email_string' => 'El correo electrónico debe ser un texto válido.',
+        'email_invalid' => 'Ingresá un correo electrónico válido.',
+        'email_max' => 'El correo electrónico no puede superar los 255 caracteres.',
+        'email_unique' => 'Ese correo electrónico ya está registrado.',
+        'password_required' => 'Ingresá tu contraseña.',
+        'password_string' => 'La contraseña debe ser un texto válido.',
+        'password_min' => 'La contraseña debe tener al menos 8 caracteres.',
+        'password_confirmed' => 'La confirmación de la contraseña no coincide.',
+    ],
+];
