@@ -86,16 +86,19 @@ Public website visitors can create an account, sign in, sign out, and open a min
 |---|---|---|
 | Signup | `GET` / `POST /register` | Requires trimmed name, trimmed/lowercased unique email, and confirmed password of at least 8 characters. Passwords are stored hashed. Success signs in and redirects to `/account`; invalid or duplicate input creates no user or session and does not flash passwords. |
 | Login | `GET` / `POST /login` | Trims/lowercases email and creates a public `web` session for valid credentials. Unknown email and wrong password share one generic Spanish message; no remember-me is offered. |
-| Private account | `GET /account` | Requires the public `web` session and renders escaped name/email plus logout. Guest HTML requests redirect to `/login`, JSON requests stay `401`, and authenticated public visitors opening login/signup redirect to `/account`. |
+| Private account | `GET /account` | Requires the public `web` session and renders escaped name/email, the read-only participation history, and logout. Guest HTML requests redirect to `/login`, JSON requests stay `401`, and authenticated public visitors opening login/signup redirect to `/account`. |
 | Logout | `POST /logout` | Invalidates the public session and redirects to `/login`. |
 
 - Accounts are usable immediately; registration leaves `email_verified_at` `null` (enabled is not verified). No verification email/event, Google login, password reset, or communications exists in this slice.
 - Public identity remains `App\Models\User` / `users` / `web` with the public session cookie. Admin identity, guards, cookies, routes, and login/logout behavior remain separate and unchanged.
 - New raffle participation requires an authenticated public account and stores the account `user_id`; anonymous visitors cannot create guest registrations. Historical guest registrations remain unchanged with `user_id` `null`, duplicate-email rejection still applies, and no historical row is linked or deleted.
-- Registration/user association is distinct from eventual multiple ticket participations per raffle. No credits, tickets, numbers, draw changes, account linking, deletion, or permanent one-ticket restriction are introduced.
+- The private account page shows a read-only participation history with only registrations linked by `user_id` to the signed-in account; historical guest rows and other accounts are never associated by matching email. It shows escaped raffle titles and registration dates ordered by newest registration ID first, 25 per page, with safe malformed/out-of-range page handling and the empty message `Todavía no tenés participaciones registradas.` when there are no visible rows.
+- History includes published and closed raffles and hides draft raffles. Published raffle titles link to public detail; closed raffle rows remain visible without a link because their public detail still returns `404`. All linked registration statuses remain read-only and hidden: no administrative statuses, filters, actions, tickets, or eligibility guarantees are shown.
+- Registration/user association is distinct from eventual multiple ticket participations per raffle. No credits, tickets, numbers, draw changes, account linking, deletion, schema/data migration, or permanent one-ticket restriction are introduced.
 
 **Planned, not implemented:**
 
+- Separate future task: public access to closed raffles for any visitor, including guests and registered visitors. This feature does not implement that access; it only retains closed raffle history rows without links and keeps current published-only public detail visibility.
 - Email verification by emailed link and by Google for Gmail accounts, together with password reset and communications.
 - Linking or cleaning up historical guest registrations, and the future credits/tickets model allowing multiple participations per user per raffle.
 
