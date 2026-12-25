@@ -47,7 +47,7 @@ Approved issue: [#148](https://github.com/ferbal2000/testing-raffles/issues/148)
 
 - [x] 5.1 Independent verification in fresh isolated state and parent spot check (PASS S1-S7, no blockers; receipts above).
 - [x] 5.2 Parent archives change and updates stable specifications after verification (archived as `2026-12-25-account-participation-history` with 4 files; stable `public-account-foundation` received 4 added requirements, preserved all prior requirements, and passed strict spec validation).
-- [ ] 5.3 Parent performs local work-unit commits; no push, PR, merge, preview activation, issue changes, or resource cleanup by worker.
+- [x] 5.3 Parent completed local work-unit commits `b28c935` (verified behavior/tests/README) and `6904741` (formal contracts/receipts). Separately authorized parent-only removal of the 2 owned test containers and 2 owned networks completed with exact ID/label and absence checks; logs retained. No push, PR, merge, preview activation, issue closure, or worker cleanup occurred.
 
 ## Explicitly Out of Scope (Separate Approval Required)
 
