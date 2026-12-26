@@ -28,6 +28,19 @@ return [
         'name_label' => 'Nombre',
         'email_label' => 'Correo electrónico',
         'logout' => 'Cerrar sesión',
+        'history' => [
+            'title' => 'Historial de participaciones',
+            'description' => 'Estas son las inscripciones vinculadas a tu cuenta.',
+            'empty' => 'Todavía no tenés participaciones registradas.',
+            'columns' => [
+                'raffle' => 'Sorteo',
+                'registered_at' => 'Fecha de inscripción',
+            ],
+            'pagination_label' => 'Paginación del historial',
+            'previous' => 'Anterior',
+            'next' => 'Siguiente',
+            'page' => 'Página :current de :last',
+        ],
     ],
     'validation' => [
         'name_required' => 'Ingresá tu nombre.',
